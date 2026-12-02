@@ -37,9 +37,16 @@ export function SettingsScreen() {
     return other ? `"${other.name}" is already an ${other.kind} category.` : null;
   };
 
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
   return (
     <Screen title="Settings">
-      <Card title="Categories" description="Tap a category to manage its subcategories.">
+      <Card
+        collapsible
+        title="Categories"
+        summary={`${categories.filter((c) => c.kind === 'expense').length} expense · ${categories.filter((c) => c.kind === 'income').length} income`}
+        description="Tap a category to manage its subcategories."
+      >
         <View style={styles.kindRow}>
           <ChipSelector
             options={Object.keys(KIND_LABELS)}
@@ -95,7 +102,7 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <Card title="Items" description="Frequent items, offered as quick picks under Item / Purpose.">
+      <Card collapsible title="Items" summary={count(items.length, 'item')} description="Frequent items, offered as quick picks under Item / Purpose.">
         <EditableList
           items={items}
           addPlaceholder="New item (e.g. Bread)"
@@ -105,7 +112,7 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <Card title="Income Sources" description="Offered as quick picks under Received from. You can also add one from the Add form.">
+      <Card collapsible title="Income Sources" summary={count(incomeSources.length, 'source')} description="Offered as quick picks under Received from. You can also add one from the Add form.">
         <EditableList
           items={incomeSources}
           addPlaceholder="New source (e.g. Employer)"
@@ -116,7 +123,9 @@ export function SettingsScreen() {
       </Card>
 
       <Card
+        collapsible
         title="Payment Modes"
+        summary={count(paymentModes.length, 'mode')}
         description="Turn on “Uses app” for modes that should ask which payment app was used."
       >
         <EditableList
@@ -142,7 +151,7 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <Card title="Payment Apps">
+      <Card collapsible title="Payment Apps" summary={count(paymentApps.length, 'app')}>
         <EditableList
           items={paymentApps}
           addPlaceholder="New payment app (e.g. Paytm)"
@@ -152,7 +161,11 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <Card title="Preferences">
+      <Card
+        collapsible
+        title="Preferences"
+        summary={`${preferences.currencySymbol} · ${preferences.salaryAtMonthEnd ? 'Month starts at salary' : 'Calendar months'}`}
+      >
         <Text style={styles.prefLabel}>Currency symbol</Text>
         <ChipSelector
           options={CURRENCIES}

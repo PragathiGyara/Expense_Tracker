@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme';
@@ -36,12 +36,54 @@ export function Card({
   description,
   right,
   children,
+  collapsible = false,
+  defaultOpen = true,
+  summary,
 }: {
   title?: string;
   description?: string;
   right?: ReactNode;
   children: ReactNode;
+  /** Tapping the header shows or hides the body. Needs a title. */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  /** Short text shown next to the title while collapsed (e.g. "5 items"). */
+  summary?: string;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const expanded = !collapsible || open;
+
+  if (collapsible && title) {
+    return (
+      <View style={styles.card}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={`${title}${summary && !expanded ? `, ${summary}` : ''}`}
+          onPress={() => setOpen((v) => !v)}
+          style={[styles.cardHeader, !expanded && styles.cardHeaderCollapsed]}
+        >
+          <View style={styles.cardHeaderText}>
+            <Text style={styles.cardTitle}>{title}</Text>
+            {!expanded && summary && (
+              <Text style={styles.cardSummary} numberOfLines={1}>
+                {summary}
+              </Text>
+            )}
+          </View>
+          {right}
+          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+        </Pressable>
+        {expanded && (
+          <>
+            {description && <Text style={styles.cardDescription}>{description}</Text>}
+            {children}
+          </>
+        )}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.card}>
       {(title || right) && (
@@ -223,6 +265,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 8,
   },
+  cardHeaderCollapsed: { marginBottom: 0 },
+  cardHeaderText: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  cardSummary: { flexShrink: 1, fontSize: 13, color: colors.textMuted },
   cardTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   cardDescription: { marginTop: -4, marginBottom: 8, fontSize: 13, color: colors.textMuted },
   field: { marginBottom: 18 },
