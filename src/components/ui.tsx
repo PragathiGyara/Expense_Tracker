@@ -3,7 +3,7 @@ import { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme';
-import { addMonths, formatMonth, monthKey, today } from '../utils/date';
+import { addMonths, currentPeriod, formatMonth, formatPeriodRange, monthKey } from '../utils/date';
 
 export function Screen({
   title,
@@ -138,8 +138,17 @@ export function ProgressBar({ value, max }: { value: number; max: number }) {
   );
 }
 
-export function MonthStepper({ month, onChange }: { month: Date; onChange: (d: Date) => void }) {
-  const isCurrent = monthKey(month) === monthKey(today());
+export function MonthStepper({
+  month,
+  onChange,
+  salaryAtMonthEnd = false,
+}: {
+  month: Date;
+  onChange: (d: Date) => void;
+  /** Shows the date range, since months don't follow the calendar in this mode. */
+  salaryAtMonthEnd?: boolean;
+}) {
+  const isCurrent = monthKey(month) >= monthKey(currentPeriod(salaryAtMonthEnd));
   return (
     <View style={styles.monthRow}>
       <Pressable
@@ -151,7 +160,10 @@ export function MonthStepper({ month, onChange }: { month: Date; onChange: (d: D
       >
         <Ionicons name="chevron-back" size={20} color={colors.text} />
       </Pressable>
-      <Text style={styles.monthText}>{formatMonth(month)}</Text>
+      <View style={styles.monthLabel}>
+        <Text style={styles.monthText}>{formatMonth(month)}</Text>
+        {salaryAtMonthEnd && <Text style={styles.monthRange}>{formatPeriodRange(month, true)}</Text>}
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Next month"
@@ -276,5 +288,7 @@ const styles = StyleSheet.create({
   },
   monthArrow: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   disabledArrow: { opacity: 0.25 },
+  monthLabel: { alignItems: 'center' },
+  monthRange: { fontSize: 12, color: colors.textMuted },
   monthText: { minWidth: 90, textAlign: 'center', fontSize: 15, fontWeight: '600', color: colors.text },
 });

@@ -160,6 +160,24 @@ export function SettingsScreen() {
             maxLength={4}
           />
         </View>
+
+        <View style={[ui.spaceBetween, styles.prefRow]}>
+          <View style={styles.prefText}>
+            <Text style={styles.prefLabel}>Salary credited at month end</Text>
+            <Text style={ui.muted}>
+              {preferences.salaryAtMonthEnd
+                ? 'Each month runs from the last day of the previous month (e.g. Dec = 30 Nov – 30 Dec), so your salary counts toward the month it pays for.'
+                : 'Each month runs from the 1st to the last day.'}
+            </Text>
+          </View>
+          <Switch
+            value={preferences.salaryAtMonthEnd}
+            onValueChange={(salaryAtMonthEnd) => update({ preferences: { ...preferences, salaryAtMonthEnd } })}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            thumbColor="#ffffff"
+            accessibilityLabel="Salary credited at month end"
+          />
+        </View>
       </Card>
 
       <Text style={styles.footnote}>Accounts, budgets, goals and recurring transactions are in the Manage tab.</Text>
@@ -180,6 +198,8 @@ const styles = StyleSheet.create({
   nestedTitle: { marginBottom: 2, fontSize: 13, fontWeight: '600', color: colors.label },
   switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 4 },
   switchLabel: { fontSize: 12, color: colors.textMuted },
+  prefRow: { marginTop: 18, gap: 12, alignItems: 'flex-start' },
+  prefText: { flex: 1 },
   prefLabel: { marginBottom: 8, fontSize: 14, fontWeight: '600', color: colors.label },
   currencyInput: { width: 70, height: 40, textAlign: 'center' },
   footnote: { textAlign: 'center', fontSize: 13, color: colors.textMuted },

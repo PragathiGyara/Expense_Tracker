@@ -6,7 +6,7 @@ import { Card, EmptyState, Input, MonthStepper, Screen, ui } from '../components
 import { useData } from '../data/DataContext';
 import { colors } from '../theme';
 import { Transaction } from '../types';
-import { formatRelativeDate, monthKey, today } from '../utils/date';
+import { currentPeriod, formatRelativeDate, monthKey, periodKey } from '../utils/date';
 import { sortNewestFirst, totals } from '../utils/finance';
 import { formatMoney } from '../utils/money';
 
@@ -16,11 +16,12 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
   const { data, actions } = useData();
   const { transactions, settings, accounts } = data;
   const symbol = settings.preferences.currencySymbol;
+  const salaryAtMonthEnd = settings.preferences.salaryAtMonthEnd;
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('All');
   const [allTime, setAllTime] = useState(false);
-  const [month, setMonth] = useState(today);
+  const [month, setMonth] = useState(() => currentPeriod(salaryAtMonthEnd));
   const [category, setCategory] = useState<string | null>(null);
   const [account, setAccount] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -46,7 +47,7 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
     const query = search.trim().toLowerCase();
     const key = monthKey(month);
     return sortNewestFirst(transactions).filter((tx) => {
-      if (!allTime && !tx.date.startsWith(key)) return false;
+      if (!allTime && periodKey(tx.date, salaryAtMonthEnd) !== key) return false;
       if (typeFilter !== 'All' && tx.type !== typeFilter.toLowerCase()) return false;
       if (category && tx.category !== category) return false;
       if (account && tx.account !== account && tx.toAccount !== account) return false;
@@ -55,7 +56,7 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
         .filter(Boolean)
         .some((field) => field!.toLowerCase().includes(query));
     });
-  }, [transactions, search, typeFilter, allTime, month, category, account]);
+  }, [transactions, search, typeFilter, allTime, month, category, account, salaryAtMonthEnd]);
 
   const groups = useMemo(() => {
     const map = new Map<string, Transaction[]>();
@@ -74,7 +75,7 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
       <ChipSelector options={[...TYPE_FILTERS]} selected={typeFilter} onSelect={(v) => v && setTypeFilter(v)} />
 
       <View style={ui.spaceBetween}>
-        {allTime ? <Text style={styles.allTimeLabel}>All time</Text> : <MonthStepper month={month} onChange={setMonth} />}
+        {allTime ? <Text style={styles.allTimeLabel}>All time</Text> : <MonthStepper month={month} onChange={setMonth} salaryAtMonthEnd={salaryAtMonthEnd} />}
         <View style={[ui.row, { gap: 8 }]}>
           <Pressable accessibilityRole="button" onPress={() => setAllTime((v) => !v)} style={styles.toggle}>
             <Text style={styles.toggleText}>{allTime ? 'By month' : 'All time'}</Text>

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, EmptyState, MonthStepper, Screen, ui } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { chart, colors } from '../theme';
-import { addMonths, MONTHS, monthKey, today } from '../utils/date';
+import { addMonths, currentPeriod, MONTHS, monthKey } from '../utils/date';
 import { expenseBreakdown, inMonth, totals } from '../utils/finance';
 import { formatMoney } from '../utils/money';
 
@@ -14,12 +14,16 @@ export function AnalysisScreen() {
   const { data } = useData();
   const { transactions, settings } = data;
   const symbol = settings.preferences.currencySymbol;
+  const salaryAtMonthEnd = settings.preferences.salaryAtMonthEnd;
   const money = (n: number, signed?: boolean) => formatMoney(n, symbol, { signed });
 
-  const [month, setMonth] = useState(today);
+  const [month, setMonth] = useState(() => currentPeriod(salaryAtMonthEnd));
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  const monthTx = useMemo(() => inMonth(transactions, monthKey(month)), [transactions, month]);
+  const monthTx = useMemo(
+    () => inMonth(transactions, monthKey(month), salaryAtMonthEnd),
+    [transactions, month, salaryAtMonthEnd],
+  );
   const monthTotals = totals(monthTx);
   const byCategory = expenseBreakdown(monthTx, (tx) => tx.category);
   const byMode = expenseBreakdown(monthTx, (tx) => tx.app ?? tx.mode, 'Not specified');
@@ -30,9 +34,9 @@ export function AnalysisScreen() {
     () =>
       Array.from({ length: TREND_MONTHS }, (_, i) => {
         const d = addMonths(month, i - (TREND_MONTHS - 1));
-        return { date: d, key: monthKey(d), ...totals(inMonth(transactions, monthKey(d))) };
+        return { date: d, key: monthKey(d), ...totals(inMonth(transactions, monthKey(d), salaryAtMonthEnd)) };
       }),
-    [transactions, month],
+    [transactions, month, salaryAtMonthEnd],
   );
   const [selectedTrend, setSelectedTrend] = useState<string | null>(null);
   const trendMax = Math.max(1, ...trend.flatMap((t) => [t.income, t.expense]));
@@ -40,7 +44,7 @@ export function AnalysisScreen() {
 
   return (
     <Screen title="Analysis">
-      <MonthStepper month={month} onChange={(d) => { setMonth(d); setExpanded(null); setSelectedTrend(null); }} />
+      <MonthStepper month={month} salaryAtMonthEnd={salaryAtMonthEnd} onChange={(d) => { setMonth(d); setExpanded(null); setSelectedTrend(null); }} />
 
       <Card>
         <View style={styles.tiles}>

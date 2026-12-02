@@ -5,7 +5,18 @@ import { Card, EmptyState, ProgressBar, Screen, SecondaryButton, ui } from '../c
 import { useData } from '../data/DataContext';
 import { colors } from '../theme';
 import { Transaction } from '../types';
-import { addMonths, formatMonth, formatRelativeDate, monthKey, toISODate, today } from '../utils/date';
+import {
+  addDays,
+  addMonths,
+  currentPeriod,
+  formatMonth,
+  formatPeriodRange,
+  formatRelativeDate,
+  monthKey,
+  periodRange,
+  toISODate,
+  today,
+} from '../utils/date';
 import {
   accountBalance,
   expenseBreakdown,
@@ -27,18 +38,22 @@ export function DashboardScreen({ onEdit, onSeeAll }: Props) {
   const symbol = settings.preferences.currencySymbol;
   const money = (n: number, signed?: boolean) => formatMoney(n, symbol, { signed });
 
+  const salaryAtMonthEnd = settings.preferences.salaryAtMonthEnd;
   const now = today();
-  const thisMonth = inMonth(transactions, monthKey(now));
+  const period = currentPeriod(salaryAtMonthEnd);
+  const thisMonth = inMonth(transactions, monthKey(period), salaryAtMonthEnd);
   const month = totals(thisMonth);
   const totalBalance = accounts.reduce((sum, a) => sum + accountBalance(a, transactions), 0);
 
-  // Compare month-to-date spending with the same days of last month.
-  const dayOfMonth = now.getDate();
-  const lastMonthKey = monthKey(addMonths(now, -1));
+  // Compare month-to-date spending with the same number of days into last month.
+  const daysIn = Math.round((now.getTime() - periodRange(period, salaryAtMonthEnd).start.getTime()) / 86_400_000);
+  const lastPeriod = periodRange(addMonths(period, -1), salaryAtMonthEnd);
+  const lastFrom = toISODate(lastPeriod.start);
+  const lastTo = toISODate(
+    new Date(Math.min(addDays(lastPeriod.start, daysIn).getTime(), lastPeriod.end.getTime())),
+  );
   const lastMonthToDate = totals(
-    transactions.filter(
-      (tx) => tx.date.startsWith(lastMonthKey) && Number(tx.date.slice(8, 10)) <= dayOfMonth,
-    ),
+    transactions.filter((tx) => tx.date >= lastFrom && tx.date <= lastTo),
   ).expense;
   const topCategory = expenseBreakdown(thisMonth, (tx) => tx.category)[0];
   const todayISO = toISODate(now);
@@ -70,7 +85,7 @@ export function DashboardScreen({ onEdit, onSeeAll }: Props) {
   if (month.expense > 0) {
     insights.push({
       icon: 'calendar-outline',
-      text: `Average daily spending this month: ${money(month.expense / dayOfMonth)}.`,
+      text: `Average daily spending this month: ${money(month.expense / (daysIn + 1))}.`,
     });
   }
   const overBudget = budgetRows.filter((b) => b.spent > b.monthlyLimit);
@@ -101,7 +116,10 @@ export function DashboardScreen({ onEdit, onSeeAll }: Props) {
         </Text>
       </View>
 
-      <Card title={formatMonth(now)}>
+      <Card
+        title={formatMonth(period)}
+        description={salaryAtMonthEnd ? formatPeriodRange(period, true) : undefined}
+      >
         <View style={styles.tiles}>
           <Tile label="Income" value={money(month.income)} />
           <Tile label="Expenses" value={money(month.expense)} />

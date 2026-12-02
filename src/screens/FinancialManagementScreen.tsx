@@ -6,7 +6,7 @@ import { EditableList } from '../components/EditableList';
 import { Card, EmptyState, Input, ProgressBar, Screen, SecondaryButton, ui } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { colors } from '../theme';
-import { formatRelativeDate, monthKey, toISODate, today } from '../utils/date';
+import { currentPeriod, formatRelativeDate, monthKey, toISODate, today } from '../utils/date';
 import { accountBalance, inMonth, spentInCategory } from '../utils/finance';
 import { formatMoney, newId, parseAmount } from '../utils/money';
 
@@ -33,7 +33,8 @@ export function FinancialManagementScreen() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [error, setError] = useState<{ section: string; text: string } | null>(null);
 
-  const thisMonth = inMonth(transactions, monthKey(today()));
+  const salaryAtMonthEnd = settings.preferences.salaryAtMonthEnd;
+  const thisMonth = inMonth(transactions, monthKey(currentPeriod(salaryAtMonthEnd)), salaryAtMonthEnd);
   const expenseCategories = settings.categories.filter((c) => c.kind === 'expense').map((c) => c.name);
   const unbudgeted = expenseCategories.filter((c) => !budgets.some((b) => b.category === c));
 

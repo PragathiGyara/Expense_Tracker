@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { name: 'Cash', usesApp: false },
   ],
   paymentApps: ['Google Pay', 'PhonePe'],
-  preferences: { currencySymbol: '₹' },
+  preferences: { currencySymbol: '₹', salaryAtMonthEnd: false },
 };
 
 export const DEFAULT_ACCOUNTS: Account[] = [
@@ -87,6 +87,7 @@ function normalizeSettings(data: any): Settings {
         typeof data?.preferences?.currencySymbol === 'string'
           ? data.preferences.currencySymbol
           : d.preferences.currencySymbol,
+      salaryAtMonthEnd: data?.preferences?.salaryAtMonthEnd === true,
     },
   };
 }

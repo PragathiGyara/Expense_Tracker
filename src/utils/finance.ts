@@ -1,4 +1,5 @@
 import { Account, Transaction } from '../types';
+import { periodKey } from './date';
 
 export function accountBalance(account: Account, transactions: Transaction[]) {
   let balance = account.openingBalance;
@@ -13,8 +14,9 @@ export function accountBalance(account: Account, transactions: Transaction[]) {
   return balance;
 }
 
-export const inMonth = (transactions: Transaction[], month: string) =>
-  transactions.filter((tx) => tx.date.startsWith(month));
+/** Transactions in the budget month `month` (YYYY-MM). See `periodKey` for how months are counted. */
+export const inMonth = (transactions: Transaction[], month: string, salaryAtMonthEnd: boolean) =>
+  transactions.filter((tx) => periodKey(tx.date, salaryAtMonthEnd) === month);
 
 export function totals(transactions: Transaction[]) {
   let income = 0;

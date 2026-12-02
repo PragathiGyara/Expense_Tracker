@@ -48,3 +48,43 @@ export const formatRelativeDate = (iso: string) => {
   if (sameDay(date, addDays(now, -1))) return 'Yesterday';
   return formatDate(date);
 };
+
+/*
+ * Budget months.
+ * By default a month runs from its 1st to its last day.
+ * When salary is credited at the end of the month, the month starts on the last day of the
+ * previous month instead (e.g. "Dec" = 30 Nov – 30 Dec), so the salary counts towards the
+ * month it pays for.
+ */
+
+const lastDayOfMonth = (year: number, monthIndex: number) => new Date(year, monthIndex + 1, 0).getDate();
+
+/** The budget month (YYYY-MM) a date belongs to. */
+export const periodKey = (iso: string, salaryAtMonthEnd: boolean) => {
+  if (!salaryAtMonthEnd) return iso.slice(0, 7);
+  const date = fromISODate(iso);
+  const isLastDay = date.getDate() === lastDayOfMonth(date.getFullYear(), date.getMonth());
+  return isLastDay ? monthKey(new Date(date.getFullYear(), date.getMonth() + 1, 1)) : iso.slice(0, 7);
+};
+
+/** The 1st of the budget month that today falls in. */
+export const currentPeriod = (salaryAtMonthEnd: boolean) =>
+  fromISODate(`${periodKey(toISODate(today()), salaryAtMonthEnd)}-01`);
+
+/** First and last day of the budget month containing `month`. */
+export const periodRange = (month: Date, salaryAtMonthEnd: boolean) => {
+  const y = month.getFullYear();
+  const m = month.getMonth();
+  if (!salaryAtMonthEnd) return { start: new Date(y, m, 1), end: new Date(y, m + 1, 0) };
+  return {
+    start: new Date(y, m - 1, lastDayOfMonth(y, m - 1)),
+    end: new Date(y, m, lastDayOfMonth(y, m) - 1),
+  };
+};
+
+/** "30 Nov – 30 Dec" */
+export const formatPeriodRange = (month: Date, salaryAtMonthEnd: boolean) => {
+  const { start, end } = periodRange(month, salaryAtMonthEnd);
+  const fmt = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return `${fmt(start)} – ${fmt(end)}`;
+};

@@ -15,6 +15,8 @@ export type PaymentMode = {
 
 export type Preferences = {
   currencySymbol: string;
+  /** Salary arrives on the last day of the month, so each month starts on the previous month's last day. */
+  salaryAtMonthEnd: boolean;
 };
 
 export type Settings = {
