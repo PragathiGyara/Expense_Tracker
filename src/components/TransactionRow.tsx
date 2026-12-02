@@ -14,10 +14,15 @@ export function TransactionRow({
   tx,
   symbol,
   onPress,
+  onOptions,
+  optionsOpen = false,
 }: {
   tx: Transaction;
   symbol: string;
   onPress?: () => void;
+  /** When given, shows a ⋮ button (and enables long-press) that opens row actions. */
+  onOptions?: () => void;
+  optionsOpen?: boolean;
 }) {
   const title =
     tx.itemPurpose ||
@@ -44,7 +49,8 @@ export function TransactionRow({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${formatMoney(tx.amount, symbol)}. Tap to edit.`}
       onPress={onPress}
-      disabled={!onPress}
+      onLongPress={onOptions}
+      disabled={!onPress && !onOptions}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.icon}>
@@ -63,6 +69,21 @@ export function TransactionRow({
       <Text style={[styles.amount, { color: amountColor[tx.type] }]}>
         {tx.type === 'transfer' ? formatMoney(tx.amount, symbol) : formatMoney(signed, symbol, { signed: true })}
       </Text>
+      {onOptions && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={optionsOpen ? 'Hide actions' : 'More actions'}
+          onPress={onOptions}
+          hitSlop={8}
+          style={styles.more}
+        >
+          <Ionicons
+            name={optionsOpen ? 'close' : 'ellipsis-vertical'}
+            size={18}
+            color={colors.textMuted}
+          />
+        </Pressable>
+      )}
     </Pressable>
   );
 }
@@ -87,4 +108,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '600', color: colors.text },
   details: { marginTop: 2, fontSize: 12, color: colors.textMuted },
   amount: { fontSize: 15, fontWeight: '700' },
+  more: { width: 28, height: 32, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
 });

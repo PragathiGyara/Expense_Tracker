@@ -13,7 +13,7 @@ import { formatMoney } from '../utils/money';
 const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer'] as const;
 
 export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => void }) {
-  const { data } = useData();
+  const { data, actions } = useData();
   const { transactions, settings, accounts } = data;
   const symbol = settings.preferences.currencySymbol;
 
@@ -24,6 +24,23 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
   const [category, setCategory] = useState<string | null>(null);
   const [account, setAccount] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [openRowId, setOpenRowId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const toggleRow = (id: string) => {
+    setOpenRowId((current) => (current === id ? null : id));
+    setConfirmDeleteId(null);
+  };
+
+  const handleDelete = (id: string) => {
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    actions.deleteTransaction(id);
+    setOpenRowId(null);
+    setConfirmDeleteId(null);
+  };
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -108,20 +125,55 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
           />
         </Card>
       ) : (
-        groups.map(([date, txs]) => {
-          const dayExpense = totals(txs).expense;
-          return (
-            <Card key={date}>
-              <View style={[ui.spaceBetween, styles.dayHeader]}>
-                <Text style={styles.dayTitle}>{formatRelativeDate(date)}</Text>
-                {dayExpense > 0 && <Text style={ui.muted}>Spent {formatMoney(dayExpense, symbol)}</Text>}
-              </View>
-              {txs.map((tx) => (
-                <TransactionRow key={tx.id} tx={tx} symbol={symbol} onPress={() => onEdit(tx)} />
-              ))}
-            </Card>
-          );
-        })
+        <>
+          <Text style={styles.hint}>Tap a transaction to edit it, or use ⋮ to edit or delete.</Text>
+          {groups.map(([date, txs]) => {
+            const dayExpense = totals(txs).expense;
+            return (
+              <Card key={date}>
+                <View style={[ui.spaceBetween, styles.dayHeader]}>
+                  <Text style={styles.dayTitle}>{formatRelativeDate(date)}</Text>
+                  {dayExpense > 0 && <Text style={ui.muted}>Spent {formatMoney(dayExpense, symbol)}</Text>}
+                </View>
+                {txs.map((tx) => {
+                  const open = openRowId === tx.id;
+                  const confirming = confirmDeleteId === tx.id;
+                  return (
+                    <View key={tx.id}>
+                      <TransactionRow
+                        tx={tx}
+                        symbol={symbol}
+                        onPress={() => onEdit(tx)}
+                        onOptions={() => toggleRow(tx.id)}
+                        optionsOpen={open}
+                      />
+                      {open && (
+                        <View style={styles.actions}>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => onEdit(tx)}
+                            style={[styles.actionButton, styles.editButton]}
+                          >
+                            <Text style={styles.editText}>Edit</Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => handleDelete(tx.id)}
+                            style={[styles.actionButton, confirming ? styles.deleteConfirm : styles.deleteButton]}
+                          >
+                            <Text style={[styles.deleteText, confirming && styles.deleteConfirmText]}>
+                              {confirming ? 'Tap again to delete' : 'Delete'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </Card>
+            );
+          })}
+        </>
       )}
     </Screen>
   );
@@ -166,4 +218,20 @@ const styles = StyleSheet.create({
   },
   dayHeader: { marginBottom: 2 },
   dayTitle: { fontSize: 14, fontWeight: '700', color: colors.label },
+  hint: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
+  actions: { flexDirection: 'row', gap: 8, paddingBottom: 10 },
+  actionButton: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editButton: { borderColor: colors.borderSoft, backgroundColor: colors.surface },
+  editText: { fontSize: 14, fontWeight: '600', color: colors.label },
+  deleteButton: { borderColor: colors.danger, backgroundColor: colors.surface },
+  deleteConfirm: { borderColor: colors.danger, backgroundColor: colors.danger },
+  deleteText: { fontSize: 14, fontWeight: '600', color: colors.danger },
+  deleteConfirmText: { color: '#fff' },
 });
