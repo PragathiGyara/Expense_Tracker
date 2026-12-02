@@ -2,29 +2,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChipSelector } from '../components/ChipSelector';
-import { EditableList } from '../components/EditableList';
 import { Card, EmptyState, Input, ProgressBar, Screen, SecondaryButton, ui } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { colors } from '../theme';
 import { currentPeriod, formatRelativeDate, monthKey, toISODate, today } from '../utils/date';
-import { accountBalance, inMonth, spentInCategory } from '../utils/finance';
+import { inMonth, spentInCategory } from '../utils/finance';
 import { formatMoney, newId, parseAmount } from '../utils/money';
-
-/** Like parseAmount, but allows 0 and negative values (e.g. an overdrawn opening balance). */
-const parseBalance = (text: string) => {
-  const trimmed = text.trim();
-  if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return null;
-  return Number(trimmed);
-};
 
 export function FinancialManagementScreen() {
   const { data, actions } = useData();
-  const { accounts, budgets, goals, recurring, transactions, settings } = data;
+  const { budgets, goals, recurring, transactions, settings } = data;
   const symbol = settings.preferences.currencySymbol;
   const money = (n: number) => formatMoney(n, symbol);
 
-  const [expandedAccount, setExpandedAccount] = useState<string | null>(null);
-  const [balanceDraft, setBalanceDraft] = useState('');
   const [budgetCategory, setBudgetCategory] = useState<string | null>(null);
   const [budgetAmount, setBudgetAmount] = useState('');
   const [goalName, setGoalName] = useState('');
@@ -85,60 +75,6 @@ export function FinancialManagementScreen() {
 
   return (
     <Screen title="Manage">
-      <Card title="Accounts" description="Tap an account to set its opening balance.">
-        <EditableList
-          items={accounts.map((a) => a.name)}
-          addPlaceholder="New account (e.g. ICICI)"
-          onAdd={(name) => actions.update('accounts', [...accounts, { name, openingBalance: 0 }])}
-          onRename={(index, name) => {
-            if (expandedAccount === accounts[index].name) setExpandedAccount(name);
-            actions.renameAccount(accounts[index].name, name);
-          }}
-          onRemove={(index) => actions.update('accounts', accounts.filter((_, i) => i !== index))}
-          onPressItem={(index) => {
-            const account = accounts[index];
-            const isOpen = expandedAccount === account.name;
-            setExpandedAccount(isOpen ? null : account.name);
-            setBalanceDraft(String(account.openingBalance));
-            setError(null);
-          }}
-          renderItemExtra={(index) => (
-            <Text style={styles.balance}>{money(accountBalance(accounts[index], transactions))}</Text>
-          )}
-          renderItemBelow={(index) => {
-            const account = accounts[index];
-            if (expandedAccount !== account.name) return null;
-            return (
-              <View style={styles.nested}>
-                <Text style={ui.muted}>Opening balance (before any recorded transactions)</Text>
-                <View style={[ui.row, { gap: 8, marginTop: 6 }]}>
-                  <Input
-                    value={balanceDraft}
-                    onChangeText={setBalanceDraft}
-                    keyboardType="numbers-and-punctuation"
-                    style={styles.flexInput}
-                  />
-                  <SecondaryButton
-                    label="Save"
-                    onPress={() => {
-                      const value = parseBalance(balanceDraft);
-                      if (value === null) return showError('account', 'Enter a number, e.g. 5000 or -200.');
-                      actions.update(
-                        'accounts',
-                        accounts.map((a, i) => (i === index ? { ...a, openingBalance: value } : a)),
-                      );
-                      setExpandedAccount(null);
-                      setError(null);
-                    }}
-                  />
-                </View>
-                {errorFor('account')}
-              </View>
-            );
-          }}
-        />
-      </Card>
-
       <Card title="Monthly budgets" description="Spending limits per category, reset each month.">
         {budgets.length === 0 && <EmptyState text="No budgets yet." />}
         {budgets.map((b) => {
@@ -309,15 +245,6 @@ function DeleteButton({ confirming, onPress }: { confirming: boolean; onPress: (
 }
 
 const styles = StyleSheet.create({
-  balance: { fontSize: 15, fontWeight: '700', color: colors.text, marginRight: 4 },
-  nested: {
-    marginTop: 4,
-    marginBottom: 8,
-    marginLeft: 12,
-    paddingLeft: 12,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.primarySoft,
-  },
   flexInput: { flex: 1, height: 44 },
   item: {
     gap: 6,

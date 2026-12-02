@@ -68,7 +68,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const accountNames = accounts.map((a) => a.name);
   const isIncome = type === 'income';
 
-  // "+ Add" on each list saves the new option straight into Settings / Manage.
+  // "+ Add" on each list saves the new option straight into Settings.
   const updateSettings = (patch: Partial<typeof settings>) => actions.update('settings', { ...settings, ...patch });
   const addAccount = (name: string) => actions.update('accounts', [...accounts, { name, openingBalance: 0 }]);
   const categoryNameTaken = (name: string) => {

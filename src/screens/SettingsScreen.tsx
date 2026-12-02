@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
+import { AccountsCard } from '../components/AccountsCard';
 import { ChipSelector } from '../components/ChipSelector';
 import { EditableList } from '../components/EditableList';
 import { Card, Input, Screen, ui } from '../components/ui';
@@ -102,6 +103,8 @@ export function SettingsScreen() {
         />
       </Card>
 
+      <AccountsCard />
+
       <Card collapsible title="Items" summary={count(items.length, 'item')} description="Frequent items, offered as quick picks under Item / Purpose.">
         <EditableList
           items={items}
@@ -203,7 +206,7 @@ export function SettingsScreen() {
         </View>
       </Card>
 
-      <Text style={styles.footnote}>Accounts, budgets, goals and recurring transactions are in the Manage tab.</Text>
+      <Text style={styles.footnote}>Budgets, goals and recurring transactions are in the Manage tab.</Text>
     </Screen>
   );
 }
