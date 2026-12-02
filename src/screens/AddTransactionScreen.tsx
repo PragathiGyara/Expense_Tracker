@@ -67,6 +67,16 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const showPaymentApp = type === 'expense' && (paymentModes.find((m) => m.name === mode)?.usesApp ?? false);
   const accountNames = accounts.map((a) => a.name);
   const isIncome = type === 'income';
+
+  // "+ Add" on each list saves the new option straight into Settings / Manage.
+  const updateSettings = (patch: Partial<typeof settings>) => actions.update('settings', { ...settings, ...patch });
+  const addAccount = (name: string) => actions.update('accounts', [...accounts, { name, openingBalance: 0 }]);
+  const categoryNameTaken = (name: string) => {
+    const other = categories.find((c) => c.kind !== type && c.name.toLowerCase() === name.toLowerCase());
+    return other ? `"${other.name}" is already an ${other.kind} category.` : null;
+  };
+  const typedItem = itemPurpose.trim();
+  const canSaveItem = !!typedItem && !items.some((i) => i.toLowerCase() === typedItem.toLowerCase());
   // Keep an edited transaction's old source visible even if it was removed from the list.
   const sourceOptions =
     payee.trim() && !incomeSources.includes(payee) ? [...incomeSources, payee] : incomeSources;
@@ -240,7 +250,14 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
                 setSubcategory(null);
               }}
               allowDeselect
-              emptyText={`No ${type} categories yet — add some in Settings.`}
+              emptyText={`No ${type} categories yet.`}
+              onAdd={(name) =>
+                updateSettings({
+                  categories: [...categories, { name, kind: type as 'expense' | 'income', subcategories: [] }],
+                })
+              }
+              addPlaceholder={`New ${type} category`}
+              validate={categoryNameTaken}
             />
           </Field>
         )}
@@ -252,7 +269,15 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               selected={subcategory}
               onSelect={setSubcategory}
               allowDeselect
-              emptyText={`No subcategories for ${selectedCategory.name} — add some in Settings.`}
+              emptyText={`No subcategories for ${selectedCategory.name} yet.`}
+              onAdd={(name) =>
+                updateSettings({
+                  categories: categories.map((c) =>
+                    c === selectedCategory ? { ...c, subcategories: [...c.subcategories, name] } : c,
+                  ),
+                })
+              }
+              addPlaceholder={`New ${selectedCategory.name} subcategory`}
             />
           </Field>
         )}
@@ -267,7 +292,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               }}
               placeholder={isTransfer ? 'e.g. Moved savings' : 'What was it for?'}
             />
-            {!isTransfer && itemSuggestions.length > 0 && (
+            {!isTransfer && (itemSuggestions.length > 0 || canSaveItem) && (
               <View style={styles.suggestions}>
                 {itemSuggestions.map((item) => (
                   <Pressable
@@ -279,6 +304,18 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
                     <Text style={styles.suggestionText}>{item}</Text>
                   </Pressable>
                 ))}
+                {canSaveItem && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Save ${typedItem} as a quick pick`}
+                    onPress={() => updateSettings({ items: [...items, typedItem] })}
+                    style={[styles.suggestion, styles.saveItem]}
+                  >
+                    <Text style={[styles.suggestionText, styles.saveItemText]}>
+                      + Save “{typedItem}” as quick pick
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             )}
           </Field>
@@ -310,7 +347,9 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               options={modeNames}
               selected={mode}
               onSelect={setMode}
-              emptyText="No payment modes yet — add some in Settings."
+              emptyText="No payment modes yet."
+              onAdd={(name) => updateSettings({ paymentModes: [...paymentModes, { name, usesApp: false }] })}
+              addPlaceholder="New payment mode (e.g. Card)"
             />
           </Field>
         )}
@@ -321,7 +360,9 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               options={paymentApps}
               selected={paymentApp}
               onSelect={setPaymentApp}
-              emptyText="No payment apps yet — add some in Settings."
+              emptyText="No payment apps yet."
+              onAdd={(name) => updateSettings({ paymentApps: [...paymentApps, name] })}
+              addPlaceholder="New payment app (e.g. Paytm)"
             />
           </Field>
         )}
@@ -332,7 +373,9 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
             selected={account}
             onSelect={setAccount}
             allowDeselect
-            emptyText="No accounts yet — add some in Manage."
+            emptyText="No accounts yet."
+            onAdd={addAccount}
+            addPlaceholder="New account (e.g. ICICI)"
           />
         </Field>
 
@@ -343,7 +386,10 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               selected={toAccount}
               onSelect={setToAccount}
               allowDeselect
-              emptyText="Add at least two accounts in Manage."
+              emptyText="No other accounts yet."
+              onAdd={addAccount}
+              existing={accountNames}
+              addPlaceholder="New account (e.g. ICICI)"
             />
           </Field>
         )}
@@ -422,6 +468,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.track,
   },
   suggestionText: { fontSize: 13, color: colors.label },
+  saveItem: { backgroundColor: colors.primarySoft },
+  saveItemText: { color: colors.primary, fontWeight: '600' },
   deleteButton: { marginTop: 14, height: 44, alignItems: 'center', justifyContent: 'center' },
   deleteText: { fontSize: 15, fontWeight: '600', color: colors.danger },
 });

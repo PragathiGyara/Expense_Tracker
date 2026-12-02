@@ -16,6 +16,10 @@ type Props = {
    */
   onAdd?: (name: string) => void;
   addPlaceholder?: string;
+  /** Names to check for duplicates when adding, if wider than `options` (e.g. a filtered list). */
+  existing?: string[];
+  /** Return an error message to block adding a name. */
+  validate?: (name: string) => string | null;
 };
 
 export function ChipSelector({
@@ -26,22 +30,31 @@ export function ChipSelector({
   emptyText,
   onAdd,
   addPlaceholder = 'New option',
+  existing,
+  validate,
 }: Props) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const closeAdd = () => {
     setAdding(false);
     setDraft('');
+    setError(null);
   };
 
   const submitAdd = () => {
     const name = draft.trim();
     if (!name) return closeAdd();
     // Reuse an existing option rather than adding a near-duplicate.
-    const existing = options.find((o) => o.toLowerCase() === name.toLowerCase());
-    if (existing) onSelect(existing);
+    const match = (existing ?? options).find((o) => o.toLowerCase() === name.toLowerCase());
+    if (match) onSelect(match);
     else {
+      const problem = validate?.(name);
+      if (problem) {
+        setError(problem);
+        return;
+      }
       onAdd?.(name);
       onSelect(name);
     }
@@ -89,7 +102,10 @@ export function ChipSelector({
         <View style={styles.addRow}>
           <TextInput
             value={draft}
-            onChangeText={setDraft}
+            onChangeText={(text) => {
+              setDraft(text);
+              setError(null);
+            }}
             placeholder={addPlaceholder}
             placeholderTextColor={colors.placeholder}
             autoFocus
@@ -105,6 +121,7 @@ export function ChipSelector({
           </Pressable>
         </View>
       )}
+      {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );
 }
@@ -168,6 +185,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSoft,
   },
+  error: { fontSize: 13, color: colors.danger },
   empty: {
     fontSize: 14,
     color: colors.placeholder,
