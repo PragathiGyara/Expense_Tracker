@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Account, AppData, Category, Settings } from './types';
+import { Account, AppData, Category, Settings, Transaction } from './types';
 
 const KEYS = {
   settings: 'expense-tracker:settings:v2',
@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { name: 'Gifts', kind: 'income', subcategories: [] },
   ],
   items: ['Tea', 'Coffee', 'Petrol', 'Vegetables', 'Milk'],
+  incomeSources: [],
   paymentModes: [
     { name: 'Online', usesApp: true },
     { name: 'Cash', usesApp: false },
@@ -80,6 +81,7 @@ function normalizeSettings(data: any): Settings {
   return {
     categories,
     items: isStringArray(data?.items) ? data.items : d.items,
+    incomeSources: isStringArray(data?.incomeSources) ? data.incomeSources : d.incomeSources,
     paymentModes,
     paymentApps: isStringArray(data?.paymentApps) ? data.paymentApps : d.paymentApps,
     preferences: {
@@ -119,12 +121,23 @@ export async function loadAppData(): Promise<AppData> {
     return { ...EMPTY_DATA, settings: migrated, accounts: legacyAccounts };
   }
 
+  const loadedTransactions = arrayOr<Transaction>(transactions, []);
+  const loadedSettings = settings === undefined ? DEFAULT_SETTINGS : normalizeSettings(settings);
+  // Income sources were added later: seed the list from names typed on earlier income.
+  if (!isStringArray((settings as any)?.incomeSources)) {
+    const seen = new Set<string>();
+    loadedSettings.incomeSources = loadedTransactions
+      .filter((tx) => tx?.type === 'income' && typeof tx.payee === 'string' && tx.payee.trim())
+      .map((tx) => tx.payee.trim())
+      .filter((name) => !seen.has(name.toLowerCase()) && !!seen.add(name.toLowerCase()));
+  }
+
   return {
-    settings: settings === undefined ? DEFAULT_SETTINGS : normalizeSettings(settings),
+    settings: loadedSettings,
     accounts: arrayOr<Account>(accounts, DEFAULT_ACCOUNTS).filter(
       (a) => typeof a?.name === 'string' && typeof a?.openingBalance === 'number',
     ),
-    transactions: arrayOr(transactions, []),
+    transactions: loadedTransactions,
     budgets: arrayOr(budgets, []),
     goals: arrayOr(goals, []),
     recurring: arrayOr(recurring, []),

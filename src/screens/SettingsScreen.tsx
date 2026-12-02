@@ -17,7 +17,7 @@ const KIND_LABELS = { Expense: 'expense', Income: 'income' } as const;
 export function SettingsScreen() {
   const { data, actions } = useData();
   const { settings } = data;
-  const { categories, items, paymentModes, paymentApps, preferences } = settings;
+  const { categories, items, incomeSources, paymentModes, paymentApps, preferences } = settings;
 
   const [kindLabel, setKindLabel] = useState<keyof typeof KIND_LABELS>('Expense');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -102,6 +102,16 @@ export function SettingsScreen() {
           onAdd={(name) => update({ items: [...items, name] })}
           onRename={(index, name) => update({ items: replaceAt(items, index, name) })}
           onRemove={(index) => update({ items: removeAt(items, index) })}
+        />
+      </Card>
+
+      <Card title="Income Sources" description="Offered as quick picks under Received from. You can also add one from the Add form.">
+        <EditableList
+          items={incomeSources}
+          addPlaceholder="New source (e.g. Employer)"
+          onAdd={(name) => update({ incomeSources: [...incomeSources, name] })}
+          onRename={(index, name) => actions.renameIncomeSource(incomeSources[index], name)}
+          onRemove={(index) => update({ incomeSources: removeAt(incomeSources, index) })}
         />
       </Card>
 

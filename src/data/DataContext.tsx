@@ -17,6 +17,7 @@ type Actions = {
   renameAccount: (oldName: string, newName: string) => void;
   renamePaymentMode: (oldName: string, newName: string) => void;
   renamePaymentApp: (oldName: string, newName: string) => void;
+  renameIncomeSource: (oldName: string, newName: string) => void;
 };
 
 type ContextValue = { data: AppData; actions: Actions };
@@ -174,6 +175,17 @@ export function DataProvider({ children, fallback }: { children: ReactNode; fall
           settings: {
             ...d.settings,
             paymentApps: d.settings.paymentApps.map((a) => (a === oldName ? newName : a)),
+          },
+        })),
+
+      renameIncomeSource: (oldName, newName) =>
+        mutate((d) => ({
+          ...mapTransactions(d, (tx) =>
+            tx.type === 'income' ? { ...tx, payee: tx.payee === oldName ? newName : tx.payee } : tx,
+          ),
+          settings: {
+            ...d.settings,
+            incomeSources: d.settings.incomeSources.map((s) => (s === oldName ? newName : s)),
           },
         })),
     };

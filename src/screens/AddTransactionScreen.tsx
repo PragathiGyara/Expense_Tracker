@@ -36,7 +36,7 @@ const keepIfPresent = (value: string | null, options: string[]) =>
 export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const { data, actions } = useData();
   const { settings, accounts } = data;
-  const { categories, paymentModes, paymentApps, items } = settings;
+  const { categories, paymentModes, paymentApps, items, incomeSources } = settings;
   const symbol = settings.preferences.currencySymbol;
 
   const [type, setType] = useState<TransactionType>(editing?.type ?? 'expense');
@@ -66,6 +66,10 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const modeNames = paymentModes.map((m) => m.name);
   const showPaymentApp = type === 'expense' && (paymentModes.find((m) => m.name === mode)?.usesApp ?? false);
   const accountNames = accounts.map((a) => a.name);
+  const isIncome = type === 'income';
+  // Keep an edited transaction's old source visible even if it was removed from the list.
+  const sourceOptions =
+    payee.trim() && !incomeSources.includes(payee) ? [...incomeSources, payee] : incomeSources;
 
   const itemSuggestions = useMemo(() => {
     const query = itemPurpose.trim().toLowerCase();
@@ -106,6 +110,8 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     setType(next);
     setCategory(null);
     setSubcategory(null);
+    // Expense payees and income sources are different lists.
+    setPayee('');
     clearMessages();
   };
 
@@ -137,7 +143,8 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
       date: toISODate(date),
       category: isTransfer ? null : category,
       subcategory: isTransfer ? null : subcategory,
-      itemPurpose: itemPurpose.trim(),
+      // Income has no item field; an edited income keeps whatever it had before.
+      itemPurpose: isIncome ? (editing?.type === 'income' ? editing.itemPurpose : '') : itemPurpose.trim(),
       payee: isTransfer ? '' : payee.trim(),
       mode: type === 'expense' ? mode : null,
       app: showPaymentApp ? paymentApp : null,
@@ -250,38 +257,50 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           </Field>
         )}
 
-        <Field label={type === 'expense' ? 'Item / Purpose *' : isTransfer ? 'Note' : 'Item / Purpose'}>
-          <Input
-            value={itemPurpose}
-            onChangeText={(text) => {
-              setItemPurpose(text);
-              clearMessages();
-            }}
-            placeholder={isTransfer ? 'e.g. Moved savings' : 'What was it for?'}
-          />
-          {!isTransfer && itemSuggestions.length > 0 && (
-            <View style={styles.suggestions}>
-              {itemSuggestions.map((item) => (
-                <Pressable
-                  key={item}
-                  accessibilityRole="button"
-                  onPress={() => setItemPurpose(item)}
-                  style={styles.suggestion}
-                >
-                  <Text style={styles.suggestionText}>{item}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </Field>
-
-        {!isTransfer && (
-          <Field label={type === 'income' ? 'Received from' : 'Payee'}>
+        {!isIncome && (
+          <Field label={type === 'expense' ? 'Item / Purpose *' : 'Note'}>
             <Input
-              value={payee}
-              onChangeText={setPayee}
-              placeholder={type === 'income' ? 'Employer, client, person…' : 'Person or merchant'}
+              value={itemPurpose}
+              onChangeText={(text) => {
+                setItemPurpose(text);
+                clearMessages();
+              }}
+              placeholder={isTransfer ? 'e.g. Moved savings' : 'What was it for?'}
             />
+            {!isTransfer && itemSuggestions.length > 0 && (
+              <View style={styles.suggestions}>
+                {itemSuggestions.map((item) => (
+                  <Pressable
+                    key={item}
+                    accessibilityRole="button"
+                    onPress={() => setItemPurpose(item)}
+                    style={styles.suggestion}
+                  >
+                    <Text style={styles.suggestionText}>{item}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </Field>
+        )}
+
+        {isIncome && (
+          <Field label="Received from">
+            <ChipSelector
+              options={sourceOptions}
+              selected={payee.trim() ? payee : null}
+              onSelect={(value) => setPayee(value ?? '')}
+              allowDeselect
+              onAdd={(name) => actions.update('settings', { ...settings, incomeSources: [...incomeSources, name] })}
+              addPlaceholder="Employer, client, person…"
+              emptyText="No sources yet — tap Add to create one."
+            />
+          </Field>
+        )}
+
+        {type === 'expense' && (
+          <Field label="Payee">
+            <Input value={payee} onChangeText={setPayee} placeholder="Person or merchant" />
           </Field>
         )}
 
