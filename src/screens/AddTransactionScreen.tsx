@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChipSelector } from '../components/ChipSelector';
 import { DateStepper } from '../components/DateStepper';
+import { OpeningBalancePrompt } from '../components/OpeningBalancePrompt';
 import { Banner, Field, Input, PrimaryButton, Screen, SecondaryButton } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { colors } from '../theme';
@@ -58,6 +59,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [balancePromptFor, setBalancePromptFor] = useState<string | null>(null);
 
   const isTransfer = type === 'transfer';
   const categoryOptions = categories.filter((c) => c.kind === type).map((c) => c.name);
@@ -71,6 +73,25 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   // "+ Add" on each list saves the new option straight into Settings.
   const updateSettings = (patch: Partial<typeof settings>) => actions.update('settings', { ...settings, ...patch });
   const addAccount = (name: string) => actions.update('accounts', [...accounts, { name, openingBalance: 0 }]);
+
+  /** Picking "Received into": ask for the opening balance if it was never set. */
+  const selectAccount = (name: string | null) => {
+    setAccount(name);
+    if (!name || !isIncome) return;
+    const picked = accounts.find((a) => a.name === name);
+    // A just-added account isn't in `accounts` yet, and starts unset too.
+    if (!picked?.openingBalanceSet) setBalancePromptFor(name);
+  };
+
+  const saveOpeningBalance = (amount: number) => {
+    const name = balancePromptFor;
+    setBalancePromptFor(null);
+    if (!name) return;
+    actions.update(
+      'accounts',
+      accounts.map((a) => (a.name === name ? { ...a, openingBalance: amount, openingBalanceSet: true } : a)),
+    );
+  };
   const categoryNameTaken = (name: string) => {
     const other = categories.find((c) => c.kind !== type && c.name.toLowerCase() === name.toLowerCase());
     return other ? `"${other.name}" is already an ${other.kind} category.` : null;
@@ -371,7 +392,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           <ChipSelector
             options={accountNames}
             selected={account}
-            onSelect={setAccount}
+            onSelect={selectAccount}
             allowDeselect
             emptyText="No accounts yet."
             onAdd={addAccount}
@@ -413,6 +434,12 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           </Pressable>
         )}
       </View>
+      <OpeningBalancePrompt
+        account={balancePromptFor}
+        symbol={symbol}
+        onSave={saveOpeningBalance}
+        onDismiss={() => setBalancePromptFor(null)}
+      />
     </Screen>
   );
 }

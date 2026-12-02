@@ -134,9 +134,10 @@ export async function loadAppData(): Promise<AppData> {
 
   return {
     settings: loadedSettings,
-    accounts: arrayOr<Account>(accounts, DEFAULT_ACCOUNTS).filter(
-      (a) => typeof a?.name === 'string' && typeof a?.openingBalance === 'number',
-    ),
+    accounts: arrayOr<Account>(accounts, DEFAULT_ACCOUNTS)
+      .filter((a) => typeof a?.name === 'string' && typeof a?.openingBalance === 'number')
+      // Accounts saved before the flag existed count as set if they have a non-zero balance.
+      .map((a) => ({ ...a, openingBalanceSet: a.openingBalanceSet ?? a.openingBalance !== 0 })),
     transactions: loadedTransactions,
     budgets: arrayOr(budgets, []),
     goals: arrayOr(goals, []),

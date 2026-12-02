@@ -19,4 +19,11 @@ export function parseAmount(text: string): number | null {
   return value > 0 ? value : null;
 }
 
+/** Like parseAmount, but allows 0 and negative values (e.g. an overdrawn opening balance). */
+export function parseBalance(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return null;
+  return Number(trimmed);
+}
+
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

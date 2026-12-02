@@ -33,6 +33,8 @@ export type Settings = {
 export type Account = {
   name: string;
   openingBalance: number;
+  /** True once the user has chosen an opening balance (even ₹0), so we stop asking. */
+  openingBalanceSet?: boolean;
 };
 
 export type Transaction = {

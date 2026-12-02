@@ -3,16 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useData } from '../data/DataContext';
 import { colors } from '../theme';
 import { accountBalance } from '../utils/finance';
-import { formatMoney } from '../utils/money';
+import { formatMoney, parseBalance } from '../utils/money';
 import { EditableList } from './EditableList';
 import { Card, Input, SecondaryButton, ui } from './ui';
-
-/** Like parseAmount, but allows 0 and negative values (e.g. an overdrawn opening balance). */
-const parseBalance = (text: string) => {
-  const trimmed = text.trim();
-  if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return null;
-  return Number(trimmed);
-};
 
 /** Add, rename and remove accounts, see their balances and set opening balances. */
 export function AccountsCard() {
@@ -72,7 +65,7 @@ export function AccountsCard() {
                     if (value === null) return setError('Enter a number, e.g. 5000 or -200.');
                     actions.update(
                       'accounts',
-                      accounts.map((a, i) => (i === index ? { ...a, openingBalance: value } : a)),
+                      accounts.map((a, i) => (i === index ? { ...a, openingBalance: value, openingBalanceSet: true } : a)),
                     );
                     setExpandedAccount(null);
                     setError(null);
