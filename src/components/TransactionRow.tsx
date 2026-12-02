@@ -1,0 +1,90 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { amountColor, colors } from '../theme';
+import { Transaction } from '../types';
+import { formatMoney } from '../utils/money';
+
+const ICONS = {
+  expense: 'arrow-up',
+  income: 'arrow-down',
+  transfer: 'swap-horizontal',
+} as const;
+
+export function TransactionRow({
+  tx,
+  symbol,
+  onPress,
+}: {
+  tx: Transaction;
+  symbol: string;
+  onPress?: () => void;
+}) {
+  const title =
+    tx.itemPurpose ||
+    tx.subcategory ||
+    tx.category ||
+    (tx.type === 'transfer' ? 'Transfer' : tx.type === 'income' ? 'Income' : 'Expense');
+
+  const details =
+    tx.type === 'transfer'
+      ? `${tx.account ?? '?'} → ${tx.toAccount ?? '?'}`
+      : [
+          [tx.category, tx.subcategory].filter(Boolean).join(' › '),
+          tx.payee,
+          tx.app ?? tx.mode,
+          tx.account,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
+  const signed = tx.type === 'income' ? tx.amount : tx.type === 'expense' ? -tx.amount : tx.amount;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${formatMoney(tx.amount, symbol)}. Tap to edit.`}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <View style={styles.icon}>
+        <Ionicons name={ICONS[tx.type]} size={16} color={colors.textMuted} />
+      </View>
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {!!details && (
+          <Text style={styles.details} numberOfLines={1}>
+            {details}
+          </Text>
+        )}
+      </View>
+      <Text style={[styles.amount, { color: amountColor[tx.type] }]}>
+        {tx.type === 'transfer' ? formatMoney(tx.amount, symbol) : formatMoney(signed, symbol, { signed: true })}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+  },
+  pressed: { opacity: 0.6 },
+  icon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.track,
+  },
+  text: { flex: 1 },
+  title: { fontSize: 15, fontWeight: '600', color: colors.text },
+  details: { marginTop: 2, fontSize: 12, color: colors.textMuted },
+  amount: { fontSize: 15, fontWeight: '700' },
+});

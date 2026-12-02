@@ -2,6 +2,8 @@ export const colors = {
   background: '#f6f7fb',
   surface: '#ffffff',
   border: '#d1d5db',
+  borderSoft: '#e5e7eb',
+  track: '#eef0f4',
   text: '#111827',
   textMuted: '#4b5563',
   label: '#374151',
@@ -13,3 +15,16 @@ export const colors = {
   success: '#15803d',
   successSoft: '#f0fdf4',
 };
+
+/** Chart series colours (validated categorical slots 1 and 2). Text never uses these. */
+export const chart = {
+  series1: '#257de0',
+  series2: '#f47230',
+};
+
+/** Amount text colours per transaction type. */
+export const amountColor = {
+  income: '#15803d',
+  expense: '#111827',
+  transfer: '#4b5563',
+} as const;

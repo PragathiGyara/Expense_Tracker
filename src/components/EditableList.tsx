@@ -17,6 +17,8 @@ type Props = {
   onPressItem?: (index: number) => void;
   /** Small text shown after the item name. */
   itemHint?: (index: number) => string | undefined;
+  /** Extra validation beyond the built-in empty/duplicate checks. Return an error message to block. */
+  validate?: (name: string) => string | null;
 };
 
 const normalize = (value: string) => value.trim().toLowerCase();
@@ -31,6 +33,7 @@ export function EditableList({
   renderItemBelow,
   onPressItem,
   itemHint,
+  validate,
 }: Props) {
   const [newName, setNewName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
@@ -47,6 +50,11 @@ export function EditableList({
     if (!name) return;
     if (isDuplicate(name)) {
       setAddError(`"${name}" already exists.`);
+      return;
+    }
+    const extraError = validate?.(name);
+    if (extraError) {
+      setAddError(extraError);
       return;
     }
     onAdd(name);
@@ -72,7 +80,14 @@ export function EditableList({
       setEditError(`"${name}" already exists.`);
       return;
     }
-    if (name !== items[editingIndex]) onRename(editingIndex, name);
+    if (name !== items[editingIndex]) {
+      const extraError = validate?.(name);
+      if (extraError) {
+        setEditError(extraError);
+        return;
+      }
+      onRename(editingIndex, name);
+    }
     setEditingIndex(null);
   };
 

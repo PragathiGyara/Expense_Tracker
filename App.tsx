@@ -1,63 +1,82 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
+import { Tab, TabBar } from './src/components/TabBar';
+import { DataProvider } from './src/data/DataContext';
+import { AddTransactionScreen } from './src/screens/AddTransactionScreen';
+import { AnalysisScreen } from './src/screens/AnalysisScreen';
+import { DashboardScreen } from './src/screens/DashboardScreen';
+import { FinancialManagementScreen } from './src/screens/FinancialManagementScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
-import { loadSettings, saveSettings } from './src/settingsStorage';
+import { TransactionsScreen } from './src/screens/TransactionsScreen';
 import { colors } from './src/theme';
-import { Settings } from './src/types';
-
-type Screen = 'addExpense' | 'settings';
+import { Transaction } from './src/types';
 
 export default function App() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [screen, setScreen] = useState<Screen>('addExpense');
-
-  useEffect(() => {
-    loadSettings().then(setSettings);
-  }, []);
-
-  const handleSettingsChange = (next: Settings) => {
-    setSettings(next);
-    saveSettings(next).catch((err) => console.warn('Could not save settings', err));
-  };
-
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {settings === null ? (
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      ) : (
-        <>
-          {/* Kept mounted (just hidden) so a half-filled form survives a trip to Settings. */}
-          <View style={[styles.fill, screen !== 'addExpense' && styles.hidden]}>
-            <AddExpenseScreen settings={settings} onOpenSettings={() => setScreen('settings')} />
+      <DataProvider
+        fallback={
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.primary} />
           </View>
-          {screen === 'settings' && (
-            <View style={styles.fill}>
-              <SettingsScreen
-                settings={settings}
-                onChange={handleSettingsChange}
-                onBack={() => setScreen('addExpense')}
-              />
-            </View>
-          )}
-        </>
-      )}
+        }
+      >
+        <Main />
+      </DataProvider>
     </SafeAreaProvider>
   );
 }
 
+function Main() {
+  const [tab, setTab] = useState<Tab>('dashboard');
+  const [editing, setEditing] = useState<{ tx: Transaction; returnTo: Tab } | null>(null);
+
+  const startEditing = (tx: Transaction) => {
+    setEditing({ tx, returnTo: tab });
+    setTab('add');
+  };
+
+  const finishEditing = () => {
+    if (editing) setTab(editing.returnTo);
+    setEditing(null);
+  };
+
+  const changeTab = (next: Tab) => {
+    // Leaving the edit form abandons the edit.
+    if (editing && next !== 'add') setEditing(null);
+    setTab(next);
+  };
+
+  return (
+    <View style={styles.fill}>
+      <View style={styles.fill}>
+        {tab === 'dashboard' && (
+          <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />
+        )}
+        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} />}
+        {tab === 'analysis' && <AnalysisScreen />}
+        {tab === 'manage' && <FinancialManagementScreen />}
+        {tab === 'settings' && <SettingsScreen />}
+
+        {/* The new-transaction form stays mounted (just hidden) so half-typed input survives tab switches. */}
+        <View style={[styles.fill, (tab !== 'add' || editing) && styles.hidden]}>
+          <AddTransactionScreen editing={null} onDoneEditing={finishEditing} />
+        </View>
+        {tab === 'add' && editing && (
+          <AddTransactionScreen key={editing.tx.id} editing={editing.tx} onDoneEditing={finishEditing} />
+        )}
+      </View>
+      <TabBar active={tab} onChange={changeTab} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  hidden: {
-    display: 'none',
-  },
+  fill: { flex: 1, backgroundColor: colors.background },
+  hidden: { display: 'none' },
   loading: {
     flex: 1,
     alignItems: 'center',

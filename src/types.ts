@@ -1,5 +1,9 @@
+export type TransactionType = 'expense' | 'income' | 'transfer';
+export type CategoryKind = 'expense' | 'income';
+
 export type Category = {
   name: string;
+  kind: CategoryKind;
   subcategories: string[];
 };
 
@@ -9,22 +13,73 @@ export type PaymentMode = {
   usesApp: boolean;
 };
 
-export type Settings = {
-  categories: Category[];
-  paymentModes: PaymentMode[];
-  paymentApps: string[];
-  accounts: string[];
+export type Preferences = {
+  currencySymbol: string;
 };
 
-export type Expense = {
+export type Settings = {
+  categories: Category[];
+  /** Frequently used item/purpose names, offered as quick picks. */
+  items: string[];
+  paymentModes: PaymentMode[];
+  paymentApps: string[];
+  preferences: Preferences;
+};
+
+export type Account = {
+  name: string;
+  openingBalance: number;
+};
+
+export type Transaction = {
+  id: string;
+  type: TransactionType;
   amount: number;
-  /** Local date in YYYY-MM-DD format. */
+  /** Local date, YYYY-MM-DD. */
   date: string;
-  itemPurpose: string;
   category: string | null;
   subcategory: string | null;
+  itemPurpose: string;
   payee: string;
   mode: string | null;
   app: string | null;
+  /** Expense: paid from. Income: received into. Transfer: from. */
   account: string | null;
+  /** Transfer only: destination account. */
+  toAccount: string | null;
+  createdAt: string;
+};
+
+/** A transaction without bookkeeping fields, used by the form and recurring templates. */
+export type TransactionDraft = Omit<Transaction, 'id' | 'createdAt'>;
+
+export type Budget = {
+  category: string;
+  monthlyLimit: number;
+};
+
+export type Goal = {
+  id: string;
+  name: string;
+  target: number;
+  saved: number;
+};
+
+export type Frequency = 'weekly' | 'monthly';
+
+export type Recurring = {
+  id: string;
+  frequency: Frequency;
+  /** Next date this transaction is due, YYYY-MM-DD. */
+  nextDate: string;
+  template: Omit<TransactionDraft, 'date'>;
+};
+
+export type AppData = {
+  settings: Settings;
+  accounts: Account[];
+  transactions: Transaction[];
+  budgets: Budget[];
+  goals: Goal[];
+  recurring: Recurring[];
 };

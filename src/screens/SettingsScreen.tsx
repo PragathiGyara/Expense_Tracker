@@ -1,219 +1,174 @@
-import { Ionicons } from '@expo/vector-icons';
-import { ReactNode, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import { ChipSelector } from '../components/ChipSelector';
 import { EditableList } from '../components/EditableList';
+import { Card, Input, Screen, ui } from '../components/ui';
+import { useData } from '../data/DataContext';
 import { colors } from '../theme';
-import { Settings } from '../types';
-
-type Props = {
-  settings: Settings;
-  onChange: (settings: Settings) => void;
-  onBack: () => void;
-};
+import { CategoryKind, Settings } from '../types';
 
 const replaceAt = <T,>(list: T[], index: number, value: T) =>
   list.map((item, i) => (i === index ? value : item));
 const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== index);
 
-export function SettingsScreen({ settings, onChange, onBack }: Props) {
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
-  const { categories, paymentModes, paymentApps, accounts } = settings;
+const CURRENCIES = ['₹', '$', '€', '£', '¥'];
+const KIND_LABELS = { Expense: 'expense', Income: 'income' } as const;
 
-  const update = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
+export function SettingsScreen() {
+  const { data, actions } = useData();
+  const { settings } = data;
+  const { categories, items, paymentModes, paymentApps, preferences } = settings;
+
+  const [kindLabel, setKindLabel] = useState<keyof typeof KIND_LABELS>('Expense');
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+  const kind: CategoryKind = KIND_LABELS[kindLabel];
+
+  const update = (patch: Partial<Settings>) => actions.update('settings', { ...settings, ...patch });
+
+  // Categories of both kinds share one list; the editor works on the visible kind only.
+  const visible = categories
+    .map((category, globalIndex) => ({ category, globalIndex }))
+    .filter(({ category }) => category.kind === kind);
+
+  const categoryNameTaken = (name: string) => {
+    const other = categories.find(
+      (c) => c.kind !== kind && c.name.toLowerCase() === name.trim().toLowerCase(),
+    );
+    return other ? `"${other.name}" is already an ${other.kind} category.` : null;
+  };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to Add Expense"
-          onPress={onBack}
-          hitSlop={8}
-          style={styles.backButton}
-        >
-          <Ionicons name="chevron-back" size={26} color={colors.text} />
-        </Pressable>
-        <Text style={styles.title}>Settings</Text>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Section
-          title="Categories"
-          description="Tap a category to manage its subcategories."
-        >
-          <EditableList
-            items={categories.map((c) => c.name)}
-            addPlaceholder="New category"
-            onAdd={(name) => {
-              update({ categories: [...categories, { name, subcategories: [] }] });
-              setExpandedCategory(name);
-            }}
-            onRename={(index, name) => {
-              if (expandedCategory === categories[index].name) setExpandedCategory(name);
-              update({ categories: replaceAt(categories, index, { ...categories[index], name }) });
-            }}
-            onRemove={(index) => update({ categories: removeAt(categories, index) })}
-            onPressItem={(index) => {
-              const name = categories[index].name;
-              setExpandedCategory((current) => (current === name ? null : name));
-            }}
-            itemHint={(index) => {
-              const count = categories[index].subcategories.length;
-              const arrow = expandedCategory === categories[index].name ? '▴' : '▾';
-              return `${count} sub ${arrow}`;
-            }}
-            renderItemBelow={(index) => {
-              const category = categories[index];
-              if (expandedCategory !== category.name) return null;
-              const setSubs = (subcategories: string[]) =>
-                update({ categories: replaceAt(categories, index, { ...category, subcategories }) });
-              return (
-                <View style={styles.nested}>
-                  <Text style={styles.nestedTitle}>Subcategories of {category.name}</Text>
-                  <EditableList
-                    items={category.subcategories}
-                    addPlaceholder="New subcategory"
-                    onAdd={(name) => setSubs([...category.subcategories, name])}
-                    onRename={(i, name) => setSubs(replaceAt(category.subcategories, i, name))}
-                    onRemove={(i) => setSubs(removeAt(category.subcategories, i))}
-                  />
-                </View>
-              );
+    <Screen title="Settings">
+      <Card title="Categories" description="Tap a category to manage its subcategories.">
+        <View style={styles.kindRow}>
+          <ChipSelector
+            options={Object.keys(KIND_LABELS)}
+            selected={kindLabel}
+            onSelect={(v) => {
+              if (!v) return;
+              setKindLabel(v as keyof typeof KIND_LABELS);
+              setExpandedCategory(null);
             }}
           />
-        </Section>
-
-        <Section
-          title="Payment Modes"
-          description="Turn on “Uses app” for modes that should ask which payment app was used."
-        >
-          <EditableList
-            items={paymentModes.map((m) => m.name)}
-            addPlaceholder="New payment mode (e.g. Card)"
-            onAdd={(name) => update({ paymentModes: [...paymentModes, { name, usesApp: false }] })}
-            onRename={(index, name) =>
-              update({ paymentModes: replaceAt(paymentModes, index, { ...paymentModes[index], name }) })
-            }
-            onRemove={(index) => update({ paymentModes: removeAt(paymentModes, index) })}
-            renderItemExtra={(index) => (
-              <View style={styles.switchWrap}>
-                <Text style={styles.switchLabel}>Uses app</Text>
-                <Switch
-                  value={paymentModes[index].usesApp}
-                  onValueChange={(usesApp) =>
-                    update({
-                      paymentModes: replaceAt(paymentModes, index, { ...paymentModes[index], usesApp }),
-                    })
-                  }
-                  trackColor={{ true: colors.primary, false: colors.border }}
-                  thumbColor="#ffffff"
-                  accessibilityLabel={`${paymentModes[index].name} uses a payment app`}
+        </View>
+        <EditableList
+          items={visible.map((v) => v.category.name)}
+          addPlaceholder={`New ${kind} category`}
+          validate={categoryNameTaken}
+          onAdd={(name) => {
+            update({ categories: [...categories, { name, kind, subcategories: [] }] });
+            setExpandedCategory(name);
+          }}
+          onRename={(index, name) => {
+            const oldName = visible[index].category.name;
+            if (expandedCategory === oldName) setExpandedCategory(name);
+            actions.renameCategory(oldName, name);
+          }}
+          onRemove={(index) => update({ categories: removeAt(categories, visible[index].globalIndex) })}
+          onPressItem={(index) => {
+            const name = visible[index].category.name;
+            setExpandedCategory((current) => (current === name ? null : name));
+          }}
+          itemHint={(index) => {
+            const { category } = visible[index];
+            const arrow = expandedCategory === category.name ? '▴' : '▾';
+            return `${category.subcategories.length} sub ${arrow}`;
+          }}
+          renderItemBelow={(index) => {
+            const { category, globalIndex } = visible[index];
+            if (expandedCategory !== category.name) return null;
+            const setSubs = (subcategories: string[]) =>
+              update({ categories: replaceAt(categories, globalIndex, { ...category, subcategories }) });
+            return (
+              <View style={styles.nested}>
+                <Text style={styles.nestedTitle}>Subcategories of {category.name}</Text>
+                <EditableList
+                  items={category.subcategories}
+                  addPlaceholder="New subcategory"
+                  onAdd={(name) => setSubs([...category.subcategories, name])}
+                  onRename={(i, name) => actions.renameSubcategory(category.name, category.subcategories[i], name)}
+                  onRemove={(i) => setSubs(removeAt(category.subcategories, i))}
                 />
               </View>
-            )}
-          />
-        </Section>
+            );
+          }}
+        />
+      </Card>
 
-        <Section title="Payment Apps">
-          <EditableList
-            items={paymentApps}
-            addPlaceholder="New payment app (e.g. Paytm)"
-            onAdd={(name) => update({ paymentApps: [...paymentApps, name] })}
-            onRename={(index, name) => update({ paymentApps: replaceAt(paymentApps, index, name) })}
-            onRemove={(index) => update({ paymentApps: removeAt(paymentApps, index) })}
-          />
-        </Section>
+      <Card title="Items" description="Frequent items, offered as quick picks under Item / Purpose.">
+        <EditableList
+          items={items}
+          addPlaceholder="New item (e.g. Bread)"
+          onAdd={(name) => update({ items: [...items, name] })}
+          onRename={(index, name) => update({ items: replaceAt(items, index, name) })}
+          onRemove={(index) => update({ items: removeAt(items, index) })}
+        />
+      </Card>
 
-        <Section title="Accounts">
-          <EditableList
-            items={accounts}
-            addPlaceholder="New account (e.g. ICICI)"
-            onAdd={(name) => update({ accounts: [...accounts, name] })}
-            onRename={(index, name) => update({ accounts: replaceAt(accounts, index, name) })}
-            onRemove={(index) => update({ accounts: removeAt(accounts, index) })}
-          />
-        </Section>
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
+      <Card
+        title="Payment Modes"
+        description="Turn on “Uses app” for modes that should ask which payment app was used."
+      >
+        <EditableList
+          items={paymentModes.map((m) => m.name)}
+          addPlaceholder="New payment mode (e.g. Card)"
+          onAdd={(name) => update({ paymentModes: [...paymentModes, { name, usesApp: false }] })}
+          onRename={(index, name) => actions.renamePaymentMode(paymentModes[index].name, name)}
+          onRemove={(index) => update({ paymentModes: removeAt(paymentModes, index) })}
+          renderItemExtra={(index) => (
+            <View style={styles.switchWrap}>
+              <Text style={styles.switchLabel}>Uses app</Text>
+              <Switch
+                value={paymentModes[index].usesApp}
+                onValueChange={(usesApp) =>
+                  update({ paymentModes: replaceAt(paymentModes, index, { ...paymentModes[index], usesApp }) })
+                }
+                trackColor={{ true: colors.primary, false: colors.border }}
+                thumbColor="#ffffff"
+                accessibilityLabel={`${paymentModes[index].name} uses a payment app`}
+              />
+            </View>
+          )}
+        />
+      </Card>
 
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {description && <Text style={styles.sectionDescription}>{description}</Text>}
-      {children}
-    </View>
+      <Card title="Payment Apps">
+        <EditableList
+          items={paymentApps}
+          addPlaceholder="New payment app (e.g. Paytm)"
+          onAdd={(name) => update({ paymentApps: [...paymentApps, name] })}
+          onRename={(index, name) => actions.renamePaymentApp(paymentApps[index], name)}
+          onRemove={(index) => update({ paymentApps: removeAt(paymentApps, index) })}
+        />
+      </Card>
+
+      <Card title="Preferences">
+        <Text style={styles.prefLabel}>Currency symbol</Text>
+        <ChipSelector
+          options={CURRENCIES}
+          selected={CURRENCIES.includes(preferences.currencySymbol) ? preferences.currencySymbol : null}
+          onSelect={(v) => v && update({ preferences: { ...preferences, currencySymbol: v } })}
+        />
+        <View style={[ui.row, { gap: 8, marginTop: 10 }]}>
+          <Text style={ui.muted}>Or type your own:</Text>
+          <Input
+            value={preferences.currencySymbol}
+            onChangeText={(text) =>
+              update({ preferences: { ...preferences, currencySymbol: text.slice(0, 4) } })
+            }
+            style={styles.currencyInput}
+            maxLength={4}
+          />
+        </View>
+      </Card>
+
+      <Text style={styles.footnote}>Accounts, budgets, goals and recurring transactions are in the Manage tab.</Text>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  container: {
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 40,
-    gap: 16,
-  },
-  section: {
-    padding: 16,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  sectionDescription: {
-    marginTop: 4,
-    fontSize: 13,
-    color: colors.textMuted,
-  },
+  kindRow: { marginBottom: 6 },
   nested: {
     marginTop: 6,
     marginBottom: 8,
@@ -222,20 +177,10 @@ const styles = StyleSheet.create({
     borderLeftWidth: 2,
     borderLeftColor: colors.primarySoft,
   },
-  nestedTitle: {
-    marginBottom: 2,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.label,
-  },
-  switchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginRight: 4,
-  },
-  switchLabel: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
+  nestedTitle: { marginBottom: 2, fontSize: 13, fontWeight: '600', color: colors.label },
+  switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 4 },
+  switchLabel: { fontSize: 12, color: colors.textMuted },
+  prefLabel: { marginBottom: 8, fontSize: 14, fontWeight: '600', color: colors.label },
+  currencyInput: { width: 70, height: 40, textAlign: 'center' },
+  footnote: { textAlign: 'center', fontSize: 13, color: colors.textMuted },
 });
