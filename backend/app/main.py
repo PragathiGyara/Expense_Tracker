@@ -7,20 +7,30 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, SessionLocal, engine
+from .logging_setup import RequestLoggingMiddleware, install_db_logging, logger, setup_logging
 from .routers import lists, preferences, transactions
 from .seed import seed_defaults
 
 
+setup_logging()
+install_db_logging()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    logger.info("Starting Expense Tracker API, database: %s", engine.url)
     # Creates any missing tables. Fine while the schema only grows; migrations come later if needed.
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed_defaults(db)
+    logger.info("Ready. Try the endpoints at /docs")
     yield
+    logger.info("Shutting down")
 
 
 app = FastAPI(title="Expense Tracker API", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(RequestLoggingMiddleware)
 
 # The web app's dev server (Vite) runs on a different port, so the browser needs permission to call us.
 app.add_middleware(

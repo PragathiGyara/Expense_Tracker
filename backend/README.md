@@ -28,6 +28,22 @@ http://127.0.0.1:8000/docs.
 
 Tests use a throwaway database, never `expense_tracker.db`.
 
+## Logs
+
+The server logs every request, every database change and every rejection, both in the terminal
+and in `logs/backend.log`. Each request gets a short id (`[a610fd]`) so you can match its lines:
+
+```
+[fe6da1] → POST /transactions  from web app (http://localhost:5173)  body={"type": "income", ...}
+[fe6da1] DB INSERT transactions {"type": "income", "amount_paise": 8500000, ...}
+[fe6da1] ← 201 POST /transactions  32ms
+[6025e1] → POST /transactions  from API docs page  body={"type": "income", "amount": 100, ...}
+[6025e1] ← 422 POST /transactions  3ms  reason={"detail": [{"field": "categoryId", ...}]}
+```
+
+`from …` says who called: `web app`, `API docs page`, `curl`, or `tests`.
+Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are always shown as `***`.
+
 ## Endpoints so far
 
 | Method | Path                                  | What it does                                               |
@@ -78,4 +94,6 @@ Amounts are rupees with up to 2 decimals and are stored as whole paise. Problems
 | Variable       | Default                                      |
 |----------------|----------------------------------------------|
 | `DATABASE_URL` | `sqlite:///<this folder>/expense_tracker.db` |
+| `LOG_LEVEL`    | `INFO` (use `DEBUG` for more, `WARNING` for errors only) |
+| `LOG_FILE`     | `<this folder>/logs/backend.log`; set it empty to log to the terminal only |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` (the web dev server) |
