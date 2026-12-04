@@ -1,10 +1,10 @@
-import { Banknote, CreditCard, List, Menu, Smartphone, SlidersHorizontal, Tags, Wallet } from 'lucide-react';
+import { Banknote, CreditCard, List, Menu, Smartphone, SlidersHorizontal, Tags, UserRound, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AccountsCard } from '../components/AccountsCard';
 import { ChipSelector } from '../components/ChipSelector';
 import { EditableList } from '../components/EditableList';
 import { MenuSection, SectionMenu } from '../components/SectionMenu';
-import { Card, Input, Screen, Switch } from '../components/ui';
+import { Card, Input, Screen, SecondaryButton, Switch } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { CategoryKind, Settings } from '../types';
 
@@ -14,9 +14,10 @@ const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== i
 const CURRENCIES = ['₹', '$', '€', '£', '¥'];
 const KIND_LABELS = { Expense: 'expense', Income: 'income' } as const;
 
-type SectionKey = 'categories' | 'accounts' | 'items' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
+type SectionKey = 'account' | 'categories' | 'accounts' | 'items' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
 
 const SECTIONS: MenuSection<SectionKey>[] = [
+  { key: 'account', title: 'Your account', icon: UserRound },
   { key: 'categories', title: 'Categories', icon: Tags },
   { key: 'accounts', title: 'Accounts', icon: Wallet },
   { key: 'items', title: 'Items', icon: List },
@@ -28,7 +29,7 @@ const SECTIONS: MenuSection<SectionKey>[] = [
 
 const HIGHLIGHT_MS = 2000;
 
-export function SettingsScreen() {
+export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout: () => void }) {
   const { data, actions } = useData();
   const { settings } = data;
   const { categories, items, incomeSources, paymentModes, paymentApps, preferences } = settings;
@@ -97,6 +98,15 @@ export function SettingsScreen() {
         </button>
       }
     >
+      <Card {...anchor('account')} title="Your account">
+        <div className="space-between gap-12">
+          <span className="body">
+            Signed in as <strong>{userId}</strong>
+          </span>
+          <SecondaryButton label="Log out" onPress={onLogout} />
+        </div>
+      </Card>
+
       <Card
         collapsible
         {...anchor('categories')}

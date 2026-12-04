@@ -49,6 +49,8 @@ Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are a
 | Method | Path                                  | What it does                                               |
 |--------|---------------------------------------|------------------------------------------------------------|
 | GET    | `/health`                             | `{"status": "ok"}` when the server is up                   |
+| POST   | `/auth/signup`                        | Create a user: `{"userId": "...", "password": "..."}`      |
+| POST   | `/auth/login`                         | Check a user ID and password; returns `{"id", "userId"}`   |
 | GET    | `/preferences`                        | Currency symbol and the salary-at-month-end setting        |
 | PATCH  | `/preferences`                        | Change either field; fields you leave out stay as they are |
 | GET    | `/categories`                         | Categories with their subcategories                        |
@@ -65,6 +67,10 @@ Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are a
 | POST   | `/transactions`                       | Save a transaction (rules per type below)                  |
 | GET    | `/transactions?from=&to=&type=`       | List transactions, newest first; all filters optional      |
 | GET    | `/transactions/{id}`                  | One transaction                                            |
+
+**Which user's data:** send the `id` from login in an `X-User-Id` header; without it, requests use
+user 1. Nothing verifies the header yet, so login only decides whose data you see. Passwords are
+stored hashed, never as plain text. Each new user starts with their own copy of the default lists.
 
 JSON field names are camelCase (`currencySymbol`, `categoryId`) to match the web app.
 Names in each list are unique, ignoring case; adding a duplicate returns 409.

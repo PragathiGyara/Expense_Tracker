@@ -58,9 +58,17 @@ def setup_logging() -> None:
 # ---------- Helpers ----------
 
 
+def _is_secret(key) -> bool:
+    return isinstance(key, str) and any(s in key.lower() for s in SECRET_KEYS)
+
+
 def _redact(value):
     if isinstance(value, dict):
-        return {k: "***" if any(s in k.lower() for s in SECRET_KEYS) else _redact(v) for k, v in value.items()}
+        # A validation error about a secret field echoes the rejected value in "input".
+        about_secret = any(_is_secret(part) for part in value.get("loc", []) or [])
+        return {
+            k: "***" if _is_secret(k) or (about_secret and k == "input") else _redact(v) for k, v in value.items()
+        }
     if isinstance(value, list):
         return [_redact(v) for v in value]
     return value

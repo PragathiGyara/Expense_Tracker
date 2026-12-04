@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, SessionLocal, engine
 from .logging_setup import RequestLoggingMiddleware, install_db_logging, logger, setup_logging
-from .routers import lists, preferences, transactions
+from .routers import auth, lists, preferences, transactions
 from .seed import seed_defaults
 
 
@@ -46,6 +46,7 @@ def health():
     return {"status": "ok"}
 
 
+app.include_router(auth.router)
 app.include_router(preferences.router)
 app.include_router(lists.router)
 app.include_router(transactions.router)

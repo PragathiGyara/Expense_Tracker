@@ -1,4 +1,4 @@
-import { BarChart3, Home, List, LucideIcon, PlusCircle, Settings, Wallet } from 'lucide-react';
+import { BarChart3, Home, List, LogOut, LucideIcon, PlusCircle, Settings, Wallet } from 'lucide-react';
 
 export type Tab = 'dashboard' | 'add' | 'transactions' | 'analysis' | 'manage' | 'settings';
 
@@ -12,7 +12,17 @@ const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
 ];
 
 /** Sidebar on wide screens, bottom tab bar on narrow ones (see styles.css). */
-export function Nav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
+export function Nav({
+  active,
+  onChange,
+  userId,
+  onLogout,
+}: {
+  active: Tab;
+  onChange: (tab: Tab) => void;
+  userId: string;
+  onLogout: () => void;
+}) {
   return (
     <nav className="nav" aria-label="Main">
       <div className="nav-brand">
@@ -46,6 +56,15 @@ export function Nav({ active, onChange }: { active: Tab; onChange: (tab: Tab) =>
           );
         })}
       </ul>
+      {/* Sidebar only; on small screens log out is in Settings. */}
+      <div className="nav-user">
+        <span className="truncate" title={userId}>
+          {userId}
+        </span>
+        <button type="button" className="icon-btn muted" aria-label="Log out" title="Log out" onClick={onLogout}>
+          <LogOut size={18} />
+        </button>
+      </div>
     </nav>
   );
 }

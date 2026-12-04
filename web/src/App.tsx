@@ -1,15 +1,33 @@
 import { useEffect, useState } from 'react';
+import { setApiUser } from './api';
 import { Nav, Tab } from './components/Nav';
 import { DataProvider } from './data/DataContext';
 import { AddTransactionScreen } from './screens/AddTransactionScreen';
 import { AnalysisScreen } from './screens/AnalysisScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { FinancialManagementScreen } from './screens/FinancialManagementScreen';
+import { LoginScreen } from './screens/LoginScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TransactionsScreen } from './screens/TransactionsScreen';
+import { loadSession, saveSession, User } from './session';
 import { Transaction } from './types';
 
 export default function App() {
+  // The landing page is the login page until someone logs in; the session survives reloads.
+  const [user, setUser] = useState<User | null>(() => {
+    const saved = loadSession();
+    setApiUser(saved?.id ?? null);
+    return saved;
+  });
+
+  const changeUser = (next: User | null) => {
+    saveSession(next);
+    setApiUser(next?.id ?? null);
+    setUser(next);
+  };
+
+  if (!user) return <LoginScreen onLoggedIn={changeUser} />;
+
   return (
     <DataProvider
       fallback={
@@ -18,12 +36,12 @@ export default function App() {
         </div>
       }
     >
-      <Main />
+      <Main user={user} onLogout={() => changeUser(null)} />
     </DataProvider>
   );
 }
 
-function Main() {
+function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [editing, setEditing] = useState<{ tx: Transaction; returnTo: Tab } | null>(null);
 
@@ -50,13 +68,13 @@ function Main() {
 
   return (
     <div className="app">
-      <Nav active={tab} onChange={changeTab} />
+      <Nav active={tab} onChange={changeTab} userId={user.userId} onLogout={onLogout} />
       <main className="main">
         {tab === 'dashboard' && <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />}
         {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} />}
         {tab === 'analysis' && <AnalysisScreen />}
         {tab === 'manage' && <FinancialManagementScreen />}
-        {tab === 'settings' && <SettingsScreen />}
+        {tab === 'settings' && <SettingsScreen userId={user.userId} onLogout={onLogout} />}
 
         {/* The new-transaction form stays mounted (just hidden) so half-typed input survives tab switches. */}
         <div className={tab !== 'add' || editing ? 'hidden' : undefined}>

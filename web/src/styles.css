@@ -106,7 +106,8 @@ input::placeholder {
   background: var(--surface);
 }
 
-.nav-brand {
+.nav-brand,
+.nav-user {
   display: none;
 }
 
@@ -201,9 +202,27 @@ input::placeholder {
     color: #fff;
   }
 
+  .nav {
+    display: flex;
+    flex-direction: column;
+  }
+
   .nav-list {
     flex-direction: column;
     gap: 2px;
+  }
+
+  .nav-user {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding: 12px 4px 0 12px;
+    border-top: 1px solid var(--border-soft);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--label);
   }
 
   .nav-item {
@@ -1434,4 +1453,43 @@ button.bar-row:hover .body {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ---------- Login ---------- */
+
+.login-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 28px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgba(17, 24, 39, 0.06);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.login-card .field {
+  display: block;
+}
+
+.login-hint {
+  margin: -8px 0 16px;
+  font-size: 12px;
+  color: var(--text-muted);
 }

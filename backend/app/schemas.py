@@ -4,7 +4,7 @@ import datetime as dt
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
 
@@ -20,6 +20,24 @@ Amount = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
 
 def to_paise(amount: Decimal) -> int:
     return int(amount * 100)
+
+
+# ---------- Login ----------
+
+
+class Credentials(CamelModel):
+    user_id: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_.-]+$"),
+        Field(description="3–30 letters, digits, '.', '_' or '-'"),
+    ]
+    password: Annotated[str, StringConstraints(min_length=4, max_length=100)]
+
+
+class UserOut(CamelModel):
+    id: int
+    # Stored in the users.username column.
+    user_id: str = Field(validation_alias=AliasChoices("username", "user_id", "userId"))
 
 
 # ---------- Preferences ----------
