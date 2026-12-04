@@ -1,0 +1,51 @@
+import { BarChart3, Home, List, LucideIcon, PlusCircle, Settings, Wallet } from 'lucide-react';
+
+export type Tab = 'dashboard' | 'add' | 'transactions' | 'analysis' | 'manage' | 'settings';
+
+const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
+  { key: 'dashboard', label: 'Home', icon: Home },
+  { key: 'add', label: 'Add', icon: PlusCircle },
+  { key: 'transactions', label: 'History', icon: List },
+  { key: 'analysis', label: 'Analysis', icon: BarChart3 },
+  { key: 'manage', label: 'Manage', icon: Wallet },
+  { key: 'settings', label: 'Settings', icon: Settings },
+];
+
+/** Sidebar on wide screens, bottom tab bar on narrow ones (see styles.css). */
+export function Nav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
+  return (
+    <nav className="nav" aria-label="Main">
+      <div className="nav-brand">
+        <span className="nav-brand-mark">
+          <Wallet size={18} />
+        </span>
+        Expenses
+      </div>
+      <ul className="nav-list">
+        {TABS.map(({ key, label, icon: Icon }) => {
+          const selected = key === active;
+          return (
+            <li key={key}>
+              <button
+                type="button"
+                className={`nav-item${key === 'add' ? ' add' : ''}`}
+                aria-current={selected ? 'page' : undefined}
+                onClick={() => onChange(key)}
+              >
+                <Icon size={key === 'add' ? 26 : 22} strokeWidth={selected ? 2.4 : 2} />
+                {key === 'add' ? (
+                  <>
+                    <span className="label-short">{label}</span>
+                    <span className="label-long">Add transaction</span>
+                  </>
+                ) : (
+                  <span>{label}</span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

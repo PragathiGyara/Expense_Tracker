@@ -1,0 +1,118 @@
+"""Request and response shapes. JSON uses camelCase to match the web app's TypeScript types."""
+
+import datetime as dt
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic.alias_generators import to_camel
+
+
+class CamelModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+
+
+CurrencySymbol = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+# Rupees with at most 2 decimals, e.g. 250 or 99.50. Stored as paise.
+Amount = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
+
+
+def to_paise(amount: Decimal) -> int:
+    return int(amount * 100)
+
+
+# ---------- Preferences ----------
+
+
+class PreferencesOut(CamelModel):
+    currency_symbol: str
+    salary_at_month_end: bool
+
+
+class PreferencesUpdate(CamelModel):
+    """Only the fields that are sent are changed."""
+
+    currency_symbol: CurrencySymbol | None = None
+    salary_at_month_end: bool | None = None
+
+
+# ---------- Lists used by the Add Transaction form ----------
+
+
+class NameIn(CamelModel):
+    name: Name
+
+
+class NamedOut(CamelModel):
+    id: int
+    name: str
+
+
+class SubcategoryOut(NamedOut):
+    pass
+
+
+class CategoryIn(CamelModel):
+    name: Name
+    kind: Literal["expense", "income"]
+
+
+class CategoryOut(NamedOut):
+    kind: Literal["expense", "income"]
+    subcategories: list[SubcategoryOut]
+
+
+class AccountOut(NamedOut):
+    opening_balance: float
+    opening_balance_set: bool
+
+
+class PaymentModeIn(CamelModel):
+    name: Name
+    uses_app: bool = False
+
+
+class PaymentModeOut(NamedOut):
+    uses_app: bool
+
+
+# ---------- Transactions ----------
+
+TransactionType = Literal["expense", "income", "transfer"]
+
+
+class TransactionIn(CamelModel):
+    """Which fields are required or allowed depends on `type`; see routers/transactions.py."""
+
+    type: TransactionType
+    amount: Amount
+    date: dt.date
+    category_id: int | None = None
+    subcategory_id: int | None = None
+    item_purpose: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    payee: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
+    income_source_id: int | None = None
+    payment_mode_id: int | None = None
+    payment_app_id: int | None = None
+    account_id: int | None = None
+    to_account_id: int | None = None
+
+
+class TransactionOut(CamelModel):
+    id: int
+    user_id: int
+    type: TransactionType
+    amount: float
+    date: dt.date
+    category_id: int | None
+    subcategory_id: int | None
+    item_purpose: str
+    payee: str
+    income_source_id: int | None
+    payment_mode_id: int | None
+    payment_app_id: int | None
+    account_id: int | None
+    to_account_id: int | None
+    created_at: dt.datetime
+    updated_at: dt.datetime

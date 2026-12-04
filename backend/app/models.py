@@ -1,0 +1,139 @@
+"""Database tables.
+
+Money is stored as whole paise (₹99.50 → 9950) so sums never pick up rounding errors.
+The API converts to and from rupees.
+"""
+
+from datetime import date, datetime, timezone
+
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .database import Base
+
+DEFAULT_USER_ID = 1
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    """There is a single user (id 1) until login is added."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), unique=True)
+    # Filled in when login is added.
+    password_hash: Mapped[str | None] = mapped_column(String(255), default=None)
+
+
+class Preferences(Base):
+    """App-wide preferences. There is a single row (id = 1)."""
+
+    __tablename__ = "preferences"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    currency_symbol: Mapped[str] = mapped_column(String(4), default="₹")
+    # Salary arrives on the last day of the month, so each month starts on the previous month's last day.
+    salary_at_month_end: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class UserOwned:
+    """Columns shared by every per-user table."""
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), default=DEFAULT_USER_ID, index=True)
+
+
+class Account(UserOwned, Base):
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    name: Mapped[str] = mapped_column(String(50))
+    opening_balance_paise: Mapped[int] = mapped_column(Integer, default=0)
+    # True once the user has chosen an opening balance (even ₹0), so the app stops asking.
+    opening_balance_set: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    @property
+    def opening_balance(self) -> float:
+        return self.opening_balance_paise / 100
+
+
+class Category(UserOwned, Base):
+    __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    name: Mapped[str] = mapped_column(String(50))
+    kind: Mapped[str] = mapped_column(String(10))  # "expense" | "income"
+
+    subcategories: Mapped[list["Subcategory"]] = relationship(
+        back_populates="category", cascade="all, delete-orphan", order_by="Subcategory.id"
+    )
+
+
+class Subcategory(Base):
+    __tablename__ = "subcategories"
+    __table_args__ = (UniqueConstraint("category_id", "name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(50))
+
+    category: Mapped[Category] = relationship(back_populates="subcategories")
+
+
+class PaymentMode(UserOwned, Base):
+    __tablename__ = "payment_modes"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    name: Mapped[str] = mapped_column(String(50))
+    # When true, the form asks which payment app was used.
+    uses_app: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PaymentApp(UserOwned, Base):
+    __tablename__ = "payment_apps"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    name: Mapped[str] = mapped_column(String(50))
+
+
+class IncomeSource(UserOwned, Base):
+    """Who income is received from (employer, client…)."""
+
+    __tablename__ = "income_sources"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    name: Mapped[str] = mapped_column(String(50))
+
+
+class Transaction(UserOwned, Base):
+    __tablename__ = "transactions"
+
+    type: Mapped[str] = mapped_column(String(10), index=True)  # "expense" | "income" | "transfer"
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    date: Mapped[date] = mapped_column(Date, index=True)
+
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
+    subcategory_id: Mapped[int | None] = mapped_column(ForeignKey("subcategories.id", ondelete="SET NULL"))
+    # Expense: what it was for (required). Transfer: optional note. Income: not used.
+    item_purpose: Mapped[str] = mapped_column(String(200), default="")
+    # Expense only: person or merchant paid.
+    payee: Mapped[str] = mapped_column(String(100), default="")
+    # Income only: "Received from".
+    income_source_id: Mapped[int | None] = mapped_column(ForeignKey("income_sources.id", ondelete="SET NULL"))
+    payment_mode_id: Mapped[int | None] = mapped_column(ForeignKey("payment_modes.id", ondelete="SET NULL"))
+    payment_app_id: Mapped[int | None] = mapped_column(ForeignKey("payment_apps.id", ondelete="SET NULL"))
+    # Expense: paid from. Income: received into. Transfer: from.
+    account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
+    # Transfer only: destination account.
+    to_account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    @property
+    def amount(self) -> float:
+        return self.amount_paise / 100

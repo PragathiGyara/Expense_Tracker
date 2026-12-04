@@ -1,0 +1,206 @@
+import { useMemo, useState } from 'react';
+import { ChipSelector } from '../components/ChipSelector';
+import { TransactionRow } from '../components/TransactionRow';
+import { Card, EmptyState, Input, MonthStepper, Screen } from '../components/ui';
+import { useData } from '../data/DataContext';
+import { Transaction } from '../types';
+import { currentPeriod, formatRelativeDate, monthKey, periodKey } from '../utils/date';
+import { sortNewestFirst, totals } from '../utils/finance';
+import { formatMoney } from '../utils/money';
+
+const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer'] as const;
+
+export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => void }) {
+  const { data, actions } = useData();
+  const { transactions, settings, accounts } = data;
+  const symbol = settings.preferences.currencySymbol;
+  const salaryAtMonthEnd = settings.preferences.salaryAtMonthEnd;
+
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<string>('All');
+  const [allTime, setAllTime] = useState(false);
+  const [month, setMonth] = useState(() => currentPeriod(salaryAtMonthEnd));
+  const [category, setCategory] = useState<string | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [openRowId, setOpenRowId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const toggleRow = (id: string) => {
+    setOpenRowId((current) => (current === id ? null : id));
+    setConfirmDeleteId(null);
+  };
+
+  const handleDelete = (id: string) => {
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    actions.deleteTransaction(id);
+    setOpenRowId(null);
+    setConfirmDeleteId(null);
+  };
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const key = monthKey(month);
+    return sortNewestFirst(transactions).filter((tx) => {
+      if (!allTime && periodKey(tx.date, salaryAtMonthEnd) !== key) return false;
+      if (typeFilter !== 'All' && tx.type !== typeFilter.toLowerCase()) return false;
+      if (category && tx.category !== category) return false;
+      if (account && tx.account !== account && tx.toAccount !== account) return false;
+      if (!query) return true;
+      return [tx.itemPurpose, tx.payee, tx.category, tx.subcategory, tx.mode, tx.app, tx.account, tx.toAccount]
+        .filter(Boolean)
+        .some((field) => field!.toLowerCase().includes(query));
+    });
+  }, [transactions, search, typeFilter, allTime, month, category, account, salaryAtMonthEnd]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Transaction[]>();
+    for (const tx of filtered) map.set(tx.date, [...(map.get(tx.date) ?? []), tx]);
+    return [...map.entries()];
+  }, [filtered]);
+
+  const summary = totals(filtered);
+  const activeFilterCount = (category ? 1 : 0) + (account ? 1 : 0);
+  const usedCategories = [...new Set(transactions.map((tx) => tx.category).filter(Boolean) as string[])];
+
+  return (
+    <Screen title="Transactions">
+      <Input
+        type="search"
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search item, payee, category…"
+        aria-label="Search transactions"
+      />
+
+      <ChipSelector
+        label="Transaction type"
+        options={[...TYPE_FILTERS]}
+        selected={typeFilter}
+        onSelect={(v) => v && setTypeFilter(v)}
+      />
+
+      <div className="space-between gap-8" style={{ flexWrap: 'wrap' }}>
+        {allTime ? (
+          <span className="strong">All time</span>
+        ) : (
+          <MonthStepper month={month} onChange={setMonth} salaryAtMonthEnd={salaryAtMonthEnd} />
+        )}
+        <div className="row gap-8">
+          <button type="button" className="btn-outline" onClick={() => setAllTime((v) => !v)}>
+            {allTime ? 'By month' : 'All time'}
+          </button>
+          <button
+            type="button"
+            className="btn-outline"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((v) => !v)}
+          >
+            Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          </button>
+        </div>
+      </div>
+
+      {showFilters && (
+        <Card>
+          <span className="filter-label">Category</span>
+          <ChipSelector
+            label="Category"
+            options={usedCategories}
+            selected={category}
+            onSelect={setCategory}
+            allowDeselect
+            emptyText="No categories used yet."
+          />
+          <span className="filter-label" style={{ marginTop: 14 }}>
+            Account
+          </span>
+          <ChipSelector
+            label="Account"
+            options={accounts.map((a) => a.name)}
+            selected={account}
+            onSelect={setAccount}
+            allowDeselect
+            emptyText="No accounts yet."
+          />
+        </Card>
+      )}
+
+      <div className="tiles">
+        <SummaryItem label="Income" value={formatMoney(summary.income, symbol)} />
+        <SummaryItem label="Expenses" value={formatMoney(summary.expense, symbol)} />
+        <SummaryItem label="Net" value={formatMoney(summary.net, symbol, { signed: true })} />
+      </div>
+
+      {groups.length === 0 ? (
+        <Card>
+          <EmptyState
+            text={
+              transactions.length === 0
+                ? 'No transactions yet. Add one from the Add tab.'
+                : 'No transactions match these filters.'
+            }
+          />
+        </Card>
+      ) : (
+        <>
+          <p className="hint">Click a transaction to edit it, or use ⋮ (or right-click) to edit or delete.</p>
+          {groups.map(([date, txs]) => {
+            const dayExpense = totals(txs).expense;
+            return (
+              <Card key={date}>
+                <div className="space-between day-header">
+                  <span className="day-title">{formatRelativeDate(date)}</span>
+                  {dayExpense > 0 && <span className="muted">Spent {formatMoney(dayExpense, symbol)}</span>}
+                </div>
+                {txs.map((tx) => {
+                  const open = openRowId === tx.id;
+                  const confirming = confirmDeleteId === tx.id;
+                  return (
+                    <div key={tx.id}>
+                      <TransactionRow
+                        tx={tx}
+                        symbol={symbol}
+                        onPress={() => onEdit(tx)}
+                        onOptions={() => toggleRow(tx.id)}
+                        optionsOpen={open}
+                      />
+                      {open && (
+                        <div className="tx-actions">
+                          <button type="button" onClick={() => onEdit(tx)}>
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className={`delete${confirming ? ' confirming' : ''}`}
+                            onClick={() => handleDelete(tx.id)}
+                          >
+                            {confirming ? 'Click again to delete' : 'Delete'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </Card>
+            );
+          })}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function SummaryItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="tile bordered">
+      <span className="muted">{label}</span>
+      <span className="tile-value" style={{ fontSize: 15 }} title={value}>
+        {value}
+      </span>
+    </div>
+  );
+}
