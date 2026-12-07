@@ -86,9 +86,22 @@ class AccountOut(NamedOut):
     opening_balance_set: bool
 
 
+class AccountUpdate(CamelModel):
+    """Only the fields that are sent are changed."""
+
+    name: Name | None = None
+    # Can be zero or negative (an overdrawn account), unlike transaction amounts.
+    opening_balance: Annotated[Decimal, Field(max_digits=12, decimal_places=2)] | None = None
+
+
 class PaymentModeIn(CamelModel):
     name: Name
     uses_app: bool = False
+
+
+class PaymentModeUpdate(CamelModel):
+    name: Name | None = None
+    uses_app: bool | None = None
 
 
 class PaymentModeOut(NamedOut):

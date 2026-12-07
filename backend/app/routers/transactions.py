@@ -17,7 +17,7 @@ Rules per type (the same ones the Add Transaction form applies):
 
 import datetime as dt
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -160,9 +160,37 @@ def list_transactions(
     return db.scalars(query.order_by(Transaction.date.desc(), Transaction.id.desc())).all()
 
 
-@router.get("/{transaction_id}", response_model=TransactionOut)
-def read_transaction(transaction_id: int, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)):
+def _get_or_404(db: Session, transaction_id: int, user_id: int) -> Transaction:
     tx = _owned(db, Transaction, transaction_id, user_id)
     if tx is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Transaction not found.")
     return tx
+
+
+@router.get("/{transaction_id}", response_model=TransactionOut)
+def read_transaction(transaction_id: int, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)):
+    return _get_or_404(db, transaction_id, user_id)
+
+
+@router.put("/{transaction_id}", response_model=TransactionOut)
+def update_transaction(
+    transaction_id: int, body: TransactionIn, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)
+):
+    """Replaces every field, with the same rules as creating one."""
+    tx = _get_or_404(db, transaction_id, user_id)
+    validate(db, body, user_id)
+    for field, value in body.model_dump(exclude={"amount"}).items():
+        setattr(tx, field, value)
+    tx.amount_paise = to_paise(body.amount)
+    db.commit()
+    db.refresh(tx)
+    return tx
+
+
+@router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_transaction(
+    transaction_id: int, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)
+):
+    db.delete(_get_or_404(db, transaction_id, user_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

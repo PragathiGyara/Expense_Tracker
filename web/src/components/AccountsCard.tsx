@@ -26,10 +26,7 @@ export function AccountsCard({
   const saveBalance = (index: number) => {
     const value = parseBalance(balanceDraft);
     if (value === null) return setError('Enter a number, e.g. 5000 or -200.');
-    actions.update(
-      'accounts',
-      accounts.map((a, i) => (i === index ? { ...a, openingBalance: value, openingBalanceSet: true } : a)),
-    );
+    void actions.setOpeningBalance(accounts[index].name, value);
     setExpandedAccount(null);
     setError(null);
   };
@@ -46,12 +43,12 @@ export function AccountsCard({
       <EditableList
         items={accounts.map((a) => a.name)}
         addPlaceholder="New account (e.g. ICICI)"
-        onAdd={(name) => actions.update('accounts', [...accounts, { name, openingBalance: 0 }])}
+        onAdd={(name) => void actions.addAccount(name)}
         onRename={(index, name) => {
           if (expandedAccount === accounts[index].name) setExpandedAccount(name);
           actions.renameAccount(accounts[index].name, name);
         }}
-        onRemove={(index) => actions.update('accounts', accounts.filter((_, i) => i !== index))}
+        onRemove={(index) => void actions.removeAccount(accounts[index].name)}
         onPressItem={(index) => {
           const account = accounts[index];
           const isOpen = expandedAccount === account.name;

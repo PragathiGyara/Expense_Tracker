@@ -4,8 +4,13 @@ The browser version of the Expense Tracker, built with Vite, React and TypeScrip
 It has the same features as the mobile app in `../mobile`: dashboard, add/edit transactions,
 history, analysis, budgets/goals/recurring, and settings.
 
-Data is kept in the browser's `localStorage`, under the same keys the mobile app uses, so data
-saved by the Expo web build (`npm run web` in `../mobile`) carries over.
+You log in first. Transactions, categories, accounts, payment modes/apps and income sources are
+saved on the backend (`../backend`) under the logged-in user, so the backend must be running.
+Quick-pick items, preferences, budgets, goals and recurring transactions are still kept in this
+browser, separately for each user, until they move to the backend too.
+
+The backend address defaults to `http://127.0.0.1:9045`; set `VITE_API_URL` to change it
+(see `.env.example`). Every backend call is logged in the browser console (F12 → Console).
 
 ## Install dependencies
 

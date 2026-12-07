@@ -3,7 +3,7 @@
  * match it with the backend's log.
  */
 
-const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:8000';
+const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:9045';
 
 const SECRET_KEYS = ['password', 'token', 'secret'];
 

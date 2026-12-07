@@ -6,7 +6,7 @@ import { EditableList } from '../components/EditableList';
 import { MenuSection, SectionMenu } from '../components/SectionMenu';
 import { Card, Input, Screen, SecondaryButton, Switch } from '../components/ui';
 import { useData } from '../data/DataContext';
-import { CategoryKind, Settings } from '../types';
+import { CategoryKind } from '../types';
 
 const replaceAt = <T,>(list: T[], index: number, value: T) => list.map((item, i) => (i === index ? value : item));
 const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== index);
@@ -68,7 +68,6 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
     },
   });
 
-  const update = (patch: Partial<Settings>) => actions.update('settings', { ...settings, ...patch });
 
   // Categories of both kinds share one list; the editor works on the visible kind only.
   const visible = categories
@@ -131,7 +130,7 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
           addPlaceholder={`New ${kind} category`}
           validate={categoryNameTaken}
           onAdd={(name) => {
-            update({ categories: [...categories, { name, kind, subcategories: [] }] });
+            void actions.addCategory(name, kind);
             setExpandedCategory(name);
           }}
           onRename={(index, name) => {
@@ -139,7 +138,7 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
             if (expandedCategory === oldName) setExpandedCategory(name);
             actions.renameCategory(oldName, name);
           }}
-          onRemove={(index) => update({ categories: removeAt(categories, visible[index].globalIndex) })}
+          onRemove={(index) => void actions.removeCategory(visible[index].category.name)}
           onPressItem={(index) => {
             const name = visible[index].category.name;
             setExpandedCategory((current) => (current === name ? null : name));
@@ -150,19 +149,17 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
             return `${category.subcategories.length} sub ${arrow}`;
           }}
           renderItemBelow={(index) => {
-            const { category, globalIndex } = visible[index];
+            const { category } = visible[index];
             if (expandedCategory !== category.name) return null;
-            const setSubs = (subcategories: string[]) =>
-              update({ categories: replaceAt(categories, globalIndex, { ...category, subcategories }) });
             return (
               <div className="nested">
                 <p className="nested-title">Subcategories of {category.name}</p>
                 <EditableList
                   items={category.subcategories}
                   addPlaceholder="New subcategory"
-                  onAdd={(name) => setSubs([...category.subcategories, name])}
+                  onAdd={(name) => void actions.addSubcategory(category.name, name)}
                   onRename={(i, name) => actions.renameSubcategory(category.name, category.subcategories[i], name)}
-                  onRemove={(i) => setSubs(removeAt(category.subcategories, i))}
+                  onRemove={(i) => void actions.removeSubcategory(category.name, category.subcategories[i])}
                 />
               </div>
             );
@@ -182,9 +179,9 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
         <EditableList
           items={items}
           addPlaceholder="New item (e.g. Bread)"
-          onAdd={(name) => update({ items: [...items, name] })}
-          onRename={(index, name) => update({ items: replaceAt(items, index, name) })}
-          onRemove={(index) => update({ items: removeAt(items, index) })}
+          onAdd={(name) => actions.setItems([...items, name])}
+          onRename={(index, name) => actions.setItems(replaceAt(items, index, name))}
+          onRemove={(index) => actions.setItems(removeAt(items, index))}
         />
       </Card>
 
@@ -198,9 +195,9 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
         <EditableList
           items={incomeSources}
           addPlaceholder="New source (e.g. Employer)"
-          onAdd={(name) => update({ incomeSources: [...incomeSources, name] })}
+          onAdd={(name) => void actions.addIncomeSource(name)}
           onRename={(index, name) => actions.renameIncomeSource(incomeSources[index], name)}
-          onRemove={(index) => update({ incomeSources: removeAt(incomeSources, index) })}
+          onRemove={(index) => void actions.removeIncomeSource(incomeSources[index])}
         />
       </Card>
 
@@ -214,17 +211,15 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
         <EditableList
           items={paymentModes.map((m) => m.name)}
           addPlaceholder="New payment mode (e.g. Card)"
-          onAdd={(name) => update({ paymentModes: [...paymentModes, { name, usesApp: false }] })}
+          onAdd={(name) => void actions.addPaymentMode(name)}
           onRename={(index, name) => actions.renamePaymentMode(paymentModes[index].name, name)}
-          onRemove={(index) => update({ paymentModes: removeAt(paymentModes, index) })}
+          onRemove={(index) => void actions.removePaymentMode(paymentModes[index].name)}
           renderItemExtra={(index) => (
             <span className="switch-wrap">
               Uses app
               <Switch
                 checked={paymentModes[index].usesApp}
-                onChange={(usesApp) =>
-                  update({ paymentModes: replaceAt(paymentModes, index, { ...paymentModes[index], usesApp }) })
-                }
+                onChange={(usesApp) => void actions.setPaymentModeUsesApp(paymentModes[index].name, usesApp)}
                 label={`${paymentModes[index].name} uses a payment app`}
               />
             </span>
@@ -236,9 +231,9 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
         <EditableList
           items={paymentApps}
           addPlaceholder="New payment app (e.g. Paytm)"
-          onAdd={(name) => update({ paymentApps: [...paymentApps, name] })}
+          onAdd={(name) => void actions.addPaymentApp(name)}
           onRename={(index, name) => actions.renamePaymentApp(paymentApps[index], name)}
-          onRemove={(index) => update({ paymentApps: removeAt(paymentApps, index) })}
+          onRemove={(index) => void actions.removePaymentApp(paymentApps[index])}
         />
       </Card>
 
@@ -253,7 +248,7 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
           label="Currency symbol"
           options={CURRENCIES}
           selected={CURRENCIES.includes(preferences.currencySymbol) ? preferences.currencySymbol : null}
-          onSelect={(v) => v && update({ preferences: { ...preferences, currencySymbol: v } })}
+          onSelect={(v) => v && actions.setPreferences({ ...preferences, currencySymbol: v })}
         />
         <div className="row gap-8 mt-10">
           <label className="muted" htmlFor="currency-custom">
@@ -264,7 +259,7 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
             small
             className="currency-input"
             value={preferences.currencySymbol}
-            onChangeText={(text) => update({ preferences: { ...preferences, currencySymbol: text.slice(0, 4) } })}
+            onChangeText={(text) => actions.setPreferences({ ...preferences, currencySymbol: text.slice(0, 4) })}
             maxLength={4}
           />
         </div>
@@ -280,7 +275,7 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
           </div>
           <Switch
             checked={preferences.salaryAtMonthEnd}
-            onChange={(salaryAtMonthEnd) => update({ preferences: { ...preferences, salaryAtMonthEnd } })}
+            onChange={(salaryAtMonthEnd) => actions.setPreferences({ ...preferences, salaryAtMonthEnd })}
             label="Salary credited at month end"
           />
         </div>

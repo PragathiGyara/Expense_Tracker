@@ -54,6 +54,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [balancePromptFor, setBalancePromptFor] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const isTransfer = type === 'transfer';
   const isIncome = type === 'income';
@@ -64,9 +65,8 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const showPaymentApp = type === 'expense' && (paymentModes.find((m) => m.name === mode)?.usesApp ?? false);
   const accountNames = accounts.map((a) => a.name);
 
-  // "+ Add" on each list saves the new option straight into Settings.
-  const updateSettings = (patch: Partial<typeof settings>) => actions.update('settings', { ...settings, ...patch });
-  const addAccount = (name: string) => actions.update('accounts', [...accounts, { name, openingBalance: 0 }]);
+  // "+ Add" on each list saves the new option straight to the backend.
+  const addAccount = (name: string) => void actions.addAccount(name);
 
   /** Picking "Received into": ask for the opening balance if it was never set. */
   const selectAccount = (name: string | null) => {
@@ -81,10 +81,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     const name = balancePromptFor;
     setBalancePromptFor(null);
     if (!name) return;
-    actions.update(
-      'accounts',
-      accounts.map((a) => (a.name === name ? { ...a, openingBalance: value, openingBalanceSet: true } : a)),
-    );
+    void actions.setOpeningBalance(name, value);
   };
 
   const categoryNameTaken = (name: string) => {
@@ -138,7 +135,8 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     clearMessages();
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
     setSavedMessage(null);
     const value = parseAmount(amount);
     if (value === null) {
@@ -186,13 +184,18 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
       toAccount: isTransfer ? toAccount : null,
     };
 
+    setSaving(true);
+    const failed = editing ? await actions.updateTransaction(editing.id, draft) : await actions.addTransaction(draft);
+    setSaving(false);
+    if (failed) {
+      setError(`Couldn't save: ${failed}`);
+      return;
+    }
     if (editing) {
-      actions.updateTransaction(editing.id, draft);
       onDoneEditing();
       return;
     }
 
-    actions.addTransaction(draft);
     // Income doesn't repeat; only expenses and transfers can.
     const frequency = isIncome ? null : REPEAT_VALUES[repeat];
     if (frequency) actions.addRecurring(draft, frequency);
@@ -209,14 +212,13 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     setRepeat('Does not repeat');
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!editing) return;
     if (!confirmDelete) {
       setConfirmDelete(true);
       return;
     }
-    actions.deleteTransaction(editing.id);
-    onDoneEditing();
+    if (!(await actions.deleteTransaction(editing.id))) onDoneEditing();
   };
 
   return (
@@ -275,11 +277,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               }}
               allowDeselect
               emptyText={`No ${type} categories yet.`}
-              onAdd={(name) =>
-                updateSettings({
-                  categories: [...categories, { name, kind: type as 'expense' | 'income', subcategories: [] }],
-                })
-              }
+              onAdd={(name) => void actions.addCategory(name, type as 'expense' | 'income')}
               addPlaceholder={`New ${type} category`}
               validate={categoryNameTaken}
             />
@@ -294,13 +292,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               onSelect={setSubcategory}
               allowDeselect
               emptyText={`No subcategories for ${selectedCategory.name} yet.`}
-              onAdd={(name) =>
-                updateSettings({
-                  categories: categories.map((c) =>
-                    c === selectedCategory ? { ...c, subcategories: [...c.subcategories, name] } : c,
-                  ),
-                })
-              }
+              onAdd={(name) => void actions.addSubcategory(selectedCategory.name, name)}
               addPlaceholder={`New ${selectedCategory.name} subcategory`}
             />
           </Field>
@@ -328,7 +320,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
                   <button
                     type="button"
                     className="suggestion save"
-                    onClick={() => updateSettings({ items: [...items, typedItem] })}
+                    onClick={() => actions.setItems([...items, typedItem])}
                   >
                     + Save “{typedItem}” as quick pick
                   </button>
@@ -345,7 +337,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               selected={payee.trim() ? payee : null}
               onSelect={(value) => setPayee(value ?? '')}
               allowDeselect
-              onAdd={(name) => updateSettings({ incomeSources: [...incomeSources, name] })}
+              onAdd={(name) => void actions.addIncomeSource(name)}
               addPlaceholder="Employer, client, person…"
               emptyText="No sources yet — click Add to create one."
             />
@@ -365,7 +357,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               selected={mode}
               onSelect={setMode}
               emptyText="No payment modes yet."
-              onAdd={(name) => updateSettings({ paymentModes: [...paymentModes, { name, usesApp: false }] })}
+              onAdd={(name) => void actions.addPaymentMode(name)}
               addPlaceholder="New payment mode (e.g. Card)"
             />
           </Field>
@@ -378,7 +370,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               selected={paymentApp}
               onSelect={setPaymentApp}
               emptyText="No payment apps yet."
-              onAdd={(name) => updateSettings({ paymentApps: [...paymentApps, name] })}
+              onAdd={(name) => void actions.addPaymentApp(name)}
               addPlaceholder="New payment app (e.g. Paytm)"
             />
           </Field>
@@ -420,7 +412,11 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
         {error && <Banner kind="error" text={error} />}
         {savedMessage && <Banner kind="success" text={savedMessage} />}
 
-        <PrimaryButton label={editing ? 'Save Changes' : 'Save Transaction'} onPress={handleSave} />
+        <PrimaryButton
+          label={saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Transaction'}
+          onPress={handleSave}
+          disabled={saving}
+        />
 
         {editing && (
           <button type="button" className="delete-link" onClick={handleDelete}>

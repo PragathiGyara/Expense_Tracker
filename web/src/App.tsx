@@ -30,6 +30,9 @@ export default function App() {
 
   return (
     <DataProvider
+      key={user.id}
+      userId={user.id}
+      onUnauthorized={() => changeUser(null)}
       fallback={
         <div className="loading" aria-label="Loading">
           <div className="spinner" />

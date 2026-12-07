@@ -14,11 +14,11 @@ python3 -m venv .venv
 ## Run
 
 ```bash
-.venv/bin/fastapi dev app/main.py
+.venv/bin/fastapi dev app/main.py --port 9045
 ```
 
-The API runs at http://127.0.0.1:8000. Interactive docs, where you can try every endpoint, are at
-http://127.0.0.1:8000/docs.
+The API runs at http://127.0.0.1:9045. Interactive docs, where you can try every endpoint, are at
+http://127.0.0.1:9045/docs.
 
 ## Tests
 
@@ -55,18 +55,30 @@ Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are a
 | PATCH  | `/preferences`                        | Change either field; fields you leave out stay as they are |
 | GET    | `/categories`                         | Categories with their subcategories                        |
 | POST   | `/categories`                         | Add a category (`name`, `kind`: expense/income)            |
+| PATCH  | `/categories/{id}`                    | Rename (`name`)                                            |
+| DELETE | `/categories/{id}`                    | Delete it and its subcategories; transactions become uncategorised |
 | POST   | `/categories/{id}/subcategories`      | Add a subcategory                                          |
+| PATCH  | `/subcategories/{id}`                 | Rename                                                     |
+| DELETE | `/subcategories/{id}`                 | Delete; transactions keep their category                   |
 | GET    | `/accounts`                           | Accounts                                                   |
 | POST   | `/accounts`                           | Add an account                                             |
+| PATCH  | `/accounts/{id}`                      | Rename and/or set `openingBalance`                         |
+| DELETE | `/accounts/{id}`                      | Delete; refused (409) while transactions use it            |
 | GET    | `/payment-modes`                      | Payment modes                                              |
 | POST   | `/payment-modes`                      | Add a payment mode (`name`, `usesApp`)                     |
+| PATCH  | `/payment-modes/{id}`                 | Rename and/or change `usesApp`                             |
+| DELETE | `/payment-modes/{id}`                 | Delete; cleared on transactions that used it               |
 | GET    | `/payment-apps`                       | Payment apps                                               |
 | POST   | `/payment-apps`                       | Add a payment app                                          |
+| PATCH / DELETE | `/payment-apps/{id}`          | Rename / delete (cleared on transactions)                  |
 | GET    | `/income-sources`                     | Income sources ("Received from")                           |
 | POST   | `/income-sources`                     | Add an income source                                       |
+| PATCH / DELETE | `/income-sources/{id}`        | Rename / delete (cleared on transactions)                  |
 | POST   | `/transactions`                       | Save a transaction (rules per type below)                  |
 | GET    | `/transactions?from=&to=&type=`       | List transactions, newest first; all filters optional      |
 | GET    | `/transactions/{id}`                  | One transaction                                            |
+| PUT    | `/transactions/{id}`                  | Replace a transaction (same rules as saving)               |
+| DELETE | `/transactions/{id}`                  | Delete a transaction                                       |
 
 **Which user's data:** send the `id` from login in an `X-User-Id` header; without it, requests use
 user 1. Nothing verifies the header yet, so login only decides whose data you see. Passwords are
