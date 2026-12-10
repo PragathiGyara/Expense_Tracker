@@ -34,7 +34,7 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (tab: Tab)
                 <Ionicons
                   name={selected ? tab.activeIcon : tab.icon}
                   size={tab.key === 'add' ? 28 : 22}
-                  color={selected || tab.key === 'add' ? colors.primary : colors.textMuted}
+                  color={selected ? colors.primary : colors.textMuted}
                 />
               </View>
               <Text style={[styles.label, selected && styles.labelSelected]} numberOfLines={1}>

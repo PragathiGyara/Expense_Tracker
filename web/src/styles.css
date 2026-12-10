@@ -135,10 +135,6 @@ input::placeholder {
   font-weight: 700;
 }
 
-.nav-item.add {
-  color: var(--primary);
-}
-
 /* Narrow screens: bottom tab bar. */
 @media (max-width: 899px) {
   .nav {
@@ -242,21 +238,6 @@ input::placeholder {
 
   .nav-item[aria-current='page'] {
     background: var(--primary-soft);
-  }
-
-  .nav-item.add {
-    margin-bottom: 8px;
-    background: var(--primary);
-    color: #fff;
-    justify-content: center;
-  }
-
-  .nav-item.add:hover {
-    background: #1d4ed8;
-  }
-
-  .nav-item.add[aria-current='page'] {
-    box-shadow: 0 0 0 3px var(--primary-soft);
   }
 }
 
