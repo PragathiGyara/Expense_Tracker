@@ -17,12 +17,13 @@ const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== i
 const CURRENCIES = ['₹', '$', '€', '£', '¥'];
 const KIND_LABELS = { Expense: 'expense', Income: 'income' } as const;
 
-type SectionKey = 'categories' | 'accounts' | 'items' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
+type SectionKey = 'categories' | 'accounts' | 'items' | 'payees' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
 
 const SECTIONS: MenuSection<SectionKey>[] = [
   { key: 'categories', title: 'Categories', icon: 'pricetags-outline' },
   { key: 'accounts', title: 'Accounts', icon: 'wallet-outline' },
   { key: 'items', title: 'Items', icon: 'list-outline' },
+  { key: 'payees', title: 'Payees', icon: 'storefront-outline' },
   { key: 'incomeSources', title: 'Income Sources', icon: 'cash-outline' },
   { key: 'paymentModes', title: 'Payment Modes', icon: 'card-outline' },
   { key: 'paymentApps', title: 'Payment Apps', icon: 'phone-portrait-outline' },
@@ -34,7 +35,7 @@ const HIGHLIGHT_MS = 2000;
 export function SettingsScreen() {
   const { data, actions } = useData();
   const { settings } = data;
-  const { categories, items, incomeSources, paymentModes, paymentApps, preferences } = settings;
+  const { categories, items, payees, incomeSources, paymentModes, paymentApps, preferences } = settings;
 
   const [kindLabel, setKindLabel] = useState<keyof typeof KIND_LABELS>('Expense');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -171,6 +172,16 @@ export function SettingsScreen() {
           onAdd={(name) => update({ items: [...items, name] })}
           onRename={(index, name) => update({ items: replaceAt(items, index, name) })}
           onRemove={(index) => update({ items: removeAt(items, index) })}
+        />
+      </Card>
+
+      <Card collapsible {...anchor('payees')} title="Payees" summary={count(payees.length, 'payee')} description="People and merchants, offered as quick picks under Payee on expenses.">
+        <EditableList
+          items={payees}
+          addPlaceholder="New payee (e.g. Big Bazaar)"
+          onAdd={(name) => update({ payees: [...payees, name] })}
+          onRename={(index, name) => update({ payees: replaceAt(payees, index, name) })}
+          onRemove={(index) => update({ payees: removeAt(payees, index) })}
         />
       </Card>
 

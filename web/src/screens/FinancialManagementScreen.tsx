@@ -211,39 +211,38 @@ export function FinancialManagementScreen() {
         </div>
       </Card>
 
-      <Card
-        title="Recurring transactions"
-        description="Create one by choosing Weekly or Monthly under “Repeat” on the Add screen."
-      >
-        {recurring.length === 0 && <EmptyState text="No recurring transactions yet." />}
-        {[...recurring]
-          .sort((a, b) => a.nextDate.localeCompare(b.nextDate))
-          .map((r) => {
-            const key = `recurring-${r.id}`;
-            const due = r.nextDate <= toISODate(today());
-            return (
-              <div key={r.id} className="list-row space-between gap-8">
-                <div className="flex-1">
-                  <div className="body truncate">
-                    {r.template.itemPurpose || r.template.category || 'Recurring'} · {money(r.template.amount)}
+      {/* New repeats can no longer be created; this only lists ones made earlier. */}
+      {recurring.length > 0 && (
+        <Card title="Recurring transactions" description="Repeating transactions you set up earlier.">
+          {[...recurring]
+            .sort((a, b) => a.nextDate.localeCompare(b.nextDate))
+            .map((r) => {
+              const key = `recurring-${r.id}`;
+              const due = r.nextDate <= toISODate(today());
+              return (
+                <div key={r.id} className="list-row space-between gap-8">
+                  <div className="flex-1">
+                    <div className="body truncate">
+                      {r.template.itemPurpose || r.template.category || 'Recurring'} · {money(r.template.amount)}
+                    </div>
+                    <div className="muted" style={due ? { color: 'var(--danger)' } : undefined}>
+                      {r.frequency === 'weekly' ? 'Weekly' : 'Monthly'} · next {formatRelativeDate(r.nextDate)}
+                      {due ? ' (due)' : ''}
+                    </div>
                   </div>
-                  <div className="muted" style={due ? { color: 'var(--danger)' } : undefined}>
-                    {r.frequency === 'weekly' ? 'Weekly' : 'Monthly'} · next {formatRelativeDate(r.nextDate)}
-                    {due ? ' (due)' : ''}
-                  </div>
+                  <SecondaryButton label="Record now" onPress={() => actions.recordRecurring(r.id)} />
+                  <DeleteButton
+                    label="Delete recurring transaction"
+                    confirming={confirmDelete === key}
+                    onPress={() =>
+                      confirmThen(key, () => actions.update('recurring', recurring.filter((x) => x.id !== r.id)))
+                    }
+                  />
                 </div>
-                <SecondaryButton label="Record now" onPress={() => actions.recordRecurring(r.id)} />
-                <DeleteButton
-                  label="Delete recurring transaction"
-                  confirming={confirmDelete === key}
-                  onPress={() =>
-                    confirmThen(key, () => actions.update('recurring', recurring.filter((x) => x.id !== r.id)))
-                  }
-                />
-              </div>
-            );
-          })}
-      </Card>
+              );
+            })}
+        </Card>
+      )}
     </Screen>
   );
 }

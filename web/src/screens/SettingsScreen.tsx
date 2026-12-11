@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, List, Menu, Smartphone, SlidersHorizontal, Tags, UserRound, Wallet } from 'lucide-react';
+import { Banknote, CreditCard, List, Menu, Smartphone, SlidersHorizontal, Store, Tags, UserRound, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AccountsCard } from '../components/AccountsCard';
 import { ChipSelector } from '../components/ChipSelector';
@@ -14,13 +14,14 @@ const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== i
 const CURRENCIES = ['₹', '$', '€', '£', '¥'];
 const KIND_LABELS = { Expense: 'expense', Income: 'income' } as const;
 
-type SectionKey = 'account' | 'categories' | 'accounts' | 'items' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
+type SectionKey = 'account' | 'categories' | 'accounts' | 'items' | 'payees' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
 
 const SECTIONS: MenuSection<SectionKey>[] = [
   { key: 'account', title: 'Your account', icon: UserRound },
   { key: 'categories', title: 'Categories', icon: Tags },
   { key: 'accounts', title: 'Accounts', icon: Wallet },
   { key: 'items', title: 'Items', icon: List },
+  { key: 'payees', title: 'Payees', icon: Store },
   { key: 'incomeSources', title: 'Income Sources', icon: Banknote },
   { key: 'paymentModes', title: 'Payment Modes', icon: CreditCard },
   { key: 'paymentApps', title: 'Payment Apps', icon: Smartphone },
@@ -32,7 +33,7 @@ const HIGHLIGHT_MS = 2000;
 export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout: () => void }) {
   const { data, actions } = useData();
   const { settings } = data;
-  const { categories, items, incomeSources, paymentModes, paymentApps, preferences } = settings;
+  const { categories, items, payees, incomeSources, paymentModes, paymentApps, preferences } = settings;
 
   const [kindLabel, setKindLabel] = useState<keyof typeof KIND_LABELS>('Expense');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -182,6 +183,22 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
           onAdd={(name) => actions.setItems([...items, name])}
           onRename={(index, name) => actions.setItems(replaceAt(items, index, name))}
           onRemove={(index) => actions.setItems(removeAt(items, index))}
+        />
+      </Card>
+
+      <Card
+        collapsible
+        {...anchor('payees')}
+        title="Payees"
+        summary={count(payees.length, 'payee')}
+        description="People and merchants, offered as quick picks under Payee on expenses."
+      >
+        <EditableList
+          items={payees}
+          addPlaceholder="New payee (e.g. Big Bazaar)"
+          onAdd={(name) => actions.setPayees([...payees, name])}
+          onRename={(index, name) => actions.setPayees(replaceAt(payees, index, name))}
+          onRemove={(index) => actions.setPayees(removeAt(payees, index))}
         />
       </Card>
 

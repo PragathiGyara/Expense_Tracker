@@ -1,5 +1,5 @@
 /**
- * The parts of the app that are not on the backend yet: quick-pick items, preferences, budgets,
+ * The parts of the app that are not on the backend yet: quick-pick items and payees, preferences, budgets,
  * goals and recurring transactions. They are kept in this browser, separately for each user.
  */
 
@@ -7,6 +7,7 @@ import { Budget, Goal, Preferences, Recurring } from './types';
 
 export type LocalData = {
   items: string[];
+  payees: string[];
   preferences: Preferences;
   budgets: Budget[];
   goals: Goal[];
@@ -15,6 +16,7 @@ export type LocalData = {
 
 export const DEFAULT_LOCAL: LocalData = {
   items: ['Tea', 'Coffee', 'Petrol', 'Vegetables', 'Milk'],
+  payees: [],
   preferences: { currencySymbol: '₹', salaryAtMonthEnd: false },
   budgets: [],
   goals: [],
@@ -37,6 +39,7 @@ const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every
 /** Fills in anything missing or malformed so bad saved data can't crash the app. */
 export function loadLocal(userId: number): LocalData {
   const items = read(userId, 'items');
+  const payees = read(userId, 'payees');
   const prefs = read(userId, 'preferences') as Partial<Preferences> | undefined;
   const array = <T,>(slice: keyof LocalData) => {
     const v = read(userId, slice);
@@ -44,6 +47,7 @@ export function loadLocal(userId: number): LocalData {
   };
   return {
     items: isStringArray(items) ? items : DEFAULT_LOCAL.items,
+    payees: isStringArray(payees) ? payees : DEFAULT_LOCAL.payees,
     preferences: {
       currencySymbol:
         typeof prefs?.currencySymbol === 'string' ? prefs.currencySymbol : DEFAULT_LOCAL.preferences.currencySymbol,

@@ -23,6 +23,8 @@ export type Settings = {
   categories: Category[];
   /** Frequently used item/purpose names, offered as quick picks. */
   items: string[];
+  /** People or merchants paid for expenses, offered as quick picks under Payee. */
+  payees: string[];
   /** Who income is received from (employer, clients…), offered as quick picks. */
   incomeSources: string[];
   paymentModes: PaymentMode[];

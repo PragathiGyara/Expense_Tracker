@@ -4,7 +4,7 @@ import { DateStepper } from '../components/DateStepper';
 import { OpeningBalancePrompt } from '../components/OpeningBalancePrompt';
 import { Banner, Field, Input, PrimaryButton, Screen, SecondaryButton } from '../components/ui';
 import { useData } from '../data/DataContext';
-import { Frequency, Transaction, TransactionDraft, TransactionType } from '../types';
+import { Transaction, TransactionDraft, TransactionType } from '../types';
 import { fromISODate, toISODate, today } from '../utils/date';
 import { formatMoney, parseAmount } from '../utils/money';
 
@@ -21,13 +21,6 @@ const TYPES: { value: TransactionType; label: string }[] = [
   { value: 'transfer', label: 'Transfer' },
 ];
 
-const REPEAT_LABELS = ['Does not repeat', 'Weekly', 'Monthly'] as const;
-const REPEAT_VALUES: Record<string, Frequency | null> = {
-  'Does not repeat': null,
-  Weekly: 'weekly',
-  Monthly: 'monthly',
-};
-
 /** Keeps a selection only while it still exists in the (editable) option list. */
 const keepIfPresent = (value: string | null, options: string[]) =>
   value !== null && options.includes(value) ? value : null;
@@ -35,7 +28,7 @@ const keepIfPresent = (value: string | null, options: string[]) =>
 export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const { data, actions } = useData();
   const { settings, accounts } = data;
-  const { categories, paymentModes, paymentApps, items, incomeSources } = settings;
+  const { categories, paymentModes, paymentApps, items, payees, incomeSources } = settings;
   const symbol = settings.preferences.currencySymbol;
 
   const [type, setType] = useState<TransactionType>(editing?.type ?? 'expense');
@@ -49,7 +42,6 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const [paymentApp, setPaymentApp] = useState<string | null>(editing?.app ?? paymentApps[0] ?? null);
   const [account, setAccount] = useState<string | null>(editing?.account ?? null);
   const [toAccount, setToAccount] = useState<string | null>(editing?.toAccount ?? null);
-  const [repeat, setRepeat] = useState<string>('Does not repeat');
   const [error, setError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -97,6 +89,13 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     const query = itemPurpose.trim().toLowerCase();
     return items.filter((item) => item.toLowerCase() !== query && item.toLowerCase().includes(query)).slice(0, 8);
   }, [items, itemPurpose]);
+
+  const typedPayee = payee.trim();
+  const canSavePayee = !!typedPayee && !payees.some((p) => p.toLowerCase() === typedPayee.toLowerCase());
+  const payeeSuggestions = useMemo(() => {
+    const query = typedPayee.toLowerCase();
+    return payees.filter((p) => p.toLowerCase() !== query && p.toLowerCase().includes(query)).slice(0, 8);
+  }, [payees, typedPayee]);
 
   // When options are renamed or deleted in Settings, drop selections that no longer exist.
   // Skipped while editing so an old transaction keeps its original values.
@@ -196,20 +195,15 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
       return;
     }
 
-    // Income doesn't repeat; only expenses and transfers can.
-    const frequency = isIncome ? null : REPEAT_VALUES[repeat];
-    if (frequency) actions.addRecurring(draft, frequency);
-
     setError(null);
     const label = draft.itemPurpose || draft.category || TYPES.find((t) => t.value === type)!.label;
-    setSavedMessage(`Saved: ${label} — ${formatMoney(value, symbol)}${frequency ? ` · repeats ${frequency}` : ''}`);
+    setSavedMessage(`Saved: ${label} — ${formatMoney(value, symbol)}`);
     // Clear per-transaction fields; keep type/date/mode/app/accounts since they often repeat.
     setAmount('');
     setItemPurpose('');
     setCategory(null);
     setSubcategory(null);
     setPayee('');
-    setRepeat('Does not repeat');
   };
 
   const handleDelete = async () => {
@@ -347,6 +341,24 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
         {type === 'expense' && (
           <Field label="Payee">
             <Input value={payee} onChangeText={setPayee} placeholder="Person or merchant" aria-label="Payee" />
+            {(payeeSuggestions.length > 0 || canSavePayee) && (
+              <div className="suggestions">
+                {payeeSuggestions.map((p) => (
+                  <button key={p} type="button" className="suggestion" onClick={() => setPayee(p)}>
+                    {p}
+                  </button>
+                ))}
+                {canSavePayee && (
+                  <button
+                    type="button"
+                    className="suggestion save"
+                    onClick={() => actions.setPayees([...payees, typedPayee])}
+                  >
+                    + Save “{typedPayee}” as quick pick
+                  </button>
+                )}
+              </div>
+            )}
           </Field>
         )}
 
@@ -400,12 +412,6 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               existing={accountNames}
               addPlaceholder="New account (e.g. ICICI)"
             />
-          </Field>
-        )}
-
-        {!editing && !isIncome && (
-          <Field label="Repeat">
-            <ChipSelector options={[...REPEAT_LABELS]} selected={repeat} onSelect={(v) => v && setRepeat(v)} />
           </Field>
         )}
 

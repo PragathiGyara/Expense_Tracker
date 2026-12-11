@@ -53,6 +53,7 @@ type Actions = {
   // Kept in the browser for now.
   update: <K extends 'budgets' | 'goals' | 'recurring'>(key: K, value: LocalData[K]) => void;
   setItems: (items: string[]) => void;
+  setPayees: (payees: string[]) => void;
   setPreferences: (preferences: Preferences) => void;
   addRecurring: (draft: TransactionDraft, frequency: Recurring['frequency']) => void;
   /** Records the next occurrence as a transaction and moves the due date forward. */
@@ -105,6 +106,7 @@ function toAppData(remote: Remote, local: LocalData): AppData {
         subcategories: c.subcategories.map((s) => s.name),
       })),
       items: local.items,
+      payees: local.payees,
       incomeSources: remote.incomeSources.map((s) => s.name),
       paymentModes: remote.paymentModes.map((m) => ({ name: m.name, usesApp: m.usesApp })),
       paymentApps: remote.paymentApps.map((a) => a.name),
@@ -332,6 +334,7 @@ export function DataProvider({
 
       update: (key, value) => setLocalSlice(key, value),
       setItems: (items) => setLocalSlice('items', items),
+      setPayees: (payees) => setLocalSlice('payees', payees),
       setPreferences: (preferences) => setLocalSlice('preferences', preferences),
 
       addRecurring: (draft, frequency) => {
