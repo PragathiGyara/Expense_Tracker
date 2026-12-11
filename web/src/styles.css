@@ -1169,6 +1169,52 @@ button.edit-name:hover .edit-name-text {
   color: #4b5563;
 }
 
+/* Items ordered together (saved from one invoice). */
+.order-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  text-align: left;
+}
+
+.order-header:hover .tx-title {
+  color: var(--primary);
+}
+
+.order-header .tx-title,
+.order-header .tx-details {
+  display: block;
+}
+
+.order-icon {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.order-badge {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.order-chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.order-items {
+  margin: 0 0 8px 15px;
+  padding-left: 12px;
+  border-left: 3px solid var(--primary);
+}
+
 .tx-actions {
   display: flex;
   gap: 8px;

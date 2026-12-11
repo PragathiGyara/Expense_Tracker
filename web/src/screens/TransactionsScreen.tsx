@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react';
+import { ReactNode, useMemo, useState } from 'react';
 import { ChipSelector } from '../components/ChipSelector';
 import { TransactionRow } from '../components/TransactionRow';
 import { Card, EmptyState, Input, MonthStepper, Screen } from '../components/ui';
@@ -25,6 +26,45 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
   const [showFilters, setShowFilters] = useState(false);
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [openOrders, setOpenOrders] = useState<Set<number>>(() => new Set());
+
+  const toggleOrder = (invoiceId: number) =>
+    setOpenOrders((open) => {
+      const next = new Set(open);
+      if (next.has(invoiceId)) next.delete(invoiceId);
+      else next.add(invoiceId);
+      return next;
+    });
+
+  const renderRow = (tx: Transaction) => {
+    const open = openRowId === tx.id;
+    const confirming = confirmDeleteId === tx.id;
+    return (
+      <div key={tx.id}>
+        <TransactionRow
+          tx={tx}
+          symbol={symbol}
+          onPress={() => onEdit(tx)}
+          onOptions={() => toggleRow(tx.id)}
+          optionsOpen={open}
+        />
+        {open && (
+          <div className="tx-actions">
+            <button type="button" onClick={() => onEdit(tx)}>
+              Edit
+            </button>
+            <button
+              type="button"
+              className={`delete${confirming ? ' confirming' : ''}`}
+              onClick={() => handleDelete(tx.id)}
+            >
+              {confirming ? 'Click again to delete' : 'Delete'}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const toggleRow = (id: string) => {
     setOpenRowId((current) => (current === id ? null : id));
@@ -156,35 +196,21 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
                   <span className="day-title">{formatRelativeDate(date)}</span>
                   {dayExpense > 0 && <span className="muted">Spent {formatMoney(dayExpense, symbol)}</span>}
                 </div>
-                {txs.map((tx) => {
-                  const open = openRowId === tx.id;
-                  const confirming = confirmDeleteId === tx.id;
-                  return (
-                    <div key={tx.id}>
-                      <TransactionRow
-                        tx={tx}
-                        symbol={symbol}
-                        onPress={() => onEdit(tx)}
-                        onOptions={() => toggleRow(tx.id)}
-                        optionsOpen={open}
-                      />
-                      {open && (
-                        <div className="tx-actions">
-                          <button type="button" onClick={() => onEdit(tx)}>
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className={`delete${confirming ? ' confirming' : ''}`}
-                            onClick={() => handleDelete(tx.id)}
-                          >
-                            {confirming ? 'Click again to delete' : 'Delete'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {orderEntries(txs).map((entry) =>
+                  entry.kind === 'single' ? (
+                    renderRow(entry.tx)
+                  ) : (
+                    <OrderGroup
+                      key={`order-${entry.invoiceId}`}
+                      txs={entry.txs}
+                      symbol={symbol}
+                      open={openOrders.has(entry.invoiceId)}
+                      onToggle={() => toggleOrder(entry.invoiceId)}
+                    >
+                      {entry.txs.map(renderRow)}
+                    </OrderGroup>
+                  ),
+                )}
               </Card>
             );
           })}
@@ -201,6 +227,69 @@ function SummaryItem({ label, value }: { label: string; value: string }) {
       <span className="tile-value" style={{ fontSize: 15 }} title={value}>
         {value}
       </span>
+    </div>
+  );
+}
+
+type Entry = { kind: 'single'; tx: Transaction } | { kind: 'order'; invoiceId: number; txs: Transaction[] };
+
+/**
+ * A day's transactions with the items of one order (saved from the same invoice) kept together,
+ * where the order's first item appears. An order with one item shown is a normal row.
+ */
+function orderEntries(txs: Transaction[]): Entry[] {
+  const entries: Entry[] = [];
+  const orders = new Map<number, Transaction[]>();
+  for (const tx of txs) {
+    if (tx.invoiceId === null) {
+      entries.push({ kind: 'single', tx });
+      continue;
+    }
+    const items = orders.get(tx.invoiceId);
+    if (items) items.push(tx);
+    else {
+      const list = [tx];
+      orders.set(tx.invoiceId, list);
+      entries.push({ kind: 'order', invoiceId: tx.invoiceId, txs: list });
+    }
+  }
+  return entries.map((e) => (e.kind === 'order' && e.txs.length === 1 ? { kind: 'single', tx: e.txs[0] } : e));
+}
+
+/** One order: a summary row with the item count and total; click to show its items. */
+function OrderGroup({
+  txs,
+  symbol,
+  open,
+  onToggle,
+  children,
+}: {
+  txs: Transaction[];
+  symbol: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const total = txs.reduce((sum, tx) => sum + (tx.type === 'expense' ? -tx.amount : tx.amount), 0);
+  const title = txs[0].payee || 'Order';
+  const preview = txs.map((tx) => tx.itemPurpose).filter(Boolean).join(', ');
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <div className={`order${open ? ' open' : ''}`}>
+      <button type="button" className="order-header" aria-expanded={open} onClick={onToggle}>
+        <span className="tx-icon order-icon">
+          <ShoppingBag size={16} />
+        </span>
+        <span className="tx-text">
+          <span className="tx-title">
+            {title} <span className="order-badge">Order · {txs.length} items</span>
+          </span>
+          {!open && <span className="tx-details">{preview}</span>}
+        </span>
+        <span className="tx-amount expense">{formatMoney(total, symbol, { signed: true })}</span>
+        <Chevron size={18} className="order-chevron" />
+      </button>
+      {open && <div className="order-items">{children}</div>}
     </div>
   );
 }

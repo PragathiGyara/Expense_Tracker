@@ -100,6 +100,7 @@ function toAppData(remote: Remote, local: LocalData): AppData {
     app: name(apps, tx.paymentAppId),
     account: name(accounts, tx.accountId),
     toAccount: name(accounts, tx.toAccountId),
+    invoiceId: tx.invoiceId ?? null,
     createdAt: tx.createdAt,
   }));
 

@@ -23,7 +23,14 @@ export type ApiTransactionIn = {
   toAccountId: number | null;
 };
 
-export type ApiTransaction = ApiTransactionIn & { id: number; userId: number; createdAt: string; updatedAt: string };
+export type ApiTransaction = ApiTransactionIn & {
+  id: number;
+  userId: number;
+  /** The invoice it was saved from, if any. */
+  invoiceId: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
 /** Everything the app reads from the backend. */
 export type Remote = {

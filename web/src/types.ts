@@ -55,11 +55,13 @@ export type Transaction = {
   account: string | null;
   /** Transfer only: destination account. */
   toAccount: string | null;
+  /** The invoice it was saved from; items of one order share it. */
+  invoiceId: number | null;
   createdAt: string;
 };
 
 /** A transaction without bookkeeping fields, used by the form and recurring templates. */
-export type TransactionDraft = Omit<Transaction, 'id' | 'createdAt'>;
+export type TransactionDraft = Omit<Transaction, 'id' | 'createdAt' | 'invoiceId'>;
 
 export type Budget = {
   category: string;
