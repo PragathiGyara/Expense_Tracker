@@ -79,6 +79,10 @@ Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are a
 | GET    | `/transactions/{id}`                  | One transaction                                            |
 | PUT    | `/transactions/{id}`                  | Replace a transaction (same rules as saving)               |
 | DELETE | `/transactions/{id}`                  | Delete a transaction                                       |
+| POST   | `/invoices`                           | Upload an invoice: form field `file`, a PDF, JPG or PNG up to 10 MB |
+| GET    | `/invoices`                           | Uploaded invoices, newest first                            |
+| GET    | `/invoices/{id}/file`                 | The uploaded file itself                                   |
+| DELETE | `/invoices/{id}`                      | Delete the invoice and its file                            |
 
 **Which user's data:** send the `id` from login in an `X-User-Id` header; without it, requests use
 user 1. Nothing verifies the header yet, so login only decides whose data you see. Passwords are
@@ -115,3 +119,4 @@ Amounts are rupees with up to 2 decimals and are stored as whole paise. Problems
 | `LOG_LEVEL`    | `INFO` (use `DEBUG` for more, `WARNING` for errors only) |
 | `LOG_FILE`     | `<this folder>/logs/backend.log`; set it empty to log to the terminal only |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` (the web dev server) |
+| `UPLOAD_DIR`   | `<this folder>/uploads`; uploaded invoices are saved in a subfolder per user |

@@ -5,6 +5,7 @@ import tempfile
 _db_file = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 os.environ["DATABASE_URL"] = f"sqlite:///{_db_file.name}"
 os.environ["LOG_FILE"] = ""  # tests never write to backend/logs/
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp()  # tests never write to backend/uploads/
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -137,3 +137,19 @@ class Transaction(UserOwned, Base):
     @property
     def amount(self) -> float:
         return self.amount_paise / 100
+
+
+class Invoice(UserOwned, Base):
+    """An uploaded bill or receipt (PDF or photo). The file itself is kept on disk, see routers/invoices.py.
+
+    Reading it into transactions comes later; until then status stays "uploaded".
+    """
+
+    __tablename__ = "invoices"
+
+    filename: Mapped[str] = mapped_column(String(255))  # as the user named it, shown in the app
+    stored_name: Mapped[str] = mapped_column(String(64), unique=True)  # name on disk, chosen by us
+    content_type: Mapped[str] = mapped_column(String(50))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="uploaded")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

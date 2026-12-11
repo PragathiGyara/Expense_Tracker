@@ -745,6 +745,55 @@ input::placeholder {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
+/* ---------- Add invoice ---------- */
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  color: var(--primary);
+  text-align: center;
+  cursor: pointer;
+}
+
+.dropzone:hover,
+.dropzone.dragging {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.dropzone:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.dropzone.busy {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.dropzone .strong {
+  color: var(--text);
+}
+
+.invoice-icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* ---------- Add transaction ---------- */
 
 .amount-box {

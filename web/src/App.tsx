@@ -6,6 +6,7 @@ import { AddTransactionScreen } from './screens/AddTransactionScreen';
 import { AnalysisScreen } from './screens/AnalysisScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { FinancialManagementScreen } from './screens/FinancialManagementScreen';
+import { InvoiceScreen } from './screens/InvoiceScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TransactionsScreen } from './screens/TransactionsScreen';
@@ -74,6 +75,7 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
       <Nav active={tab} onChange={changeTab} userId={user.userId} onLogout={onLogout} />
       <main className="main">
         {tab === 'dashboard' && <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />}
+        {tab === 'invoice' && <InvoiceScreen />}
         {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} />}
         {tab === 'analysis' && <AnalysisScreen />}
         {tab === 'manage' && <FinancialManagementScreen />}

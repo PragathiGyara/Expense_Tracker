@@ -136,7 +136,10 @@ class RequestLoggingMiddleware:
         async def replay():
             return messages.pop(0) if messages else await receive()
 
-        body_text = _format_body(body)
+        if headers.get("content-type", "").startswith("multipart/form-data"):
+            body_text = f"<file upload, {len(body):,} bytes>"
+        else:
+            body_text = _format_body(body)
         logger.info("→ %s %s  from %s%s", method, target, _caller(headers), f"  body={body_text}" if body_text else "")
 
         status = {"code": 500}

@@ -147,3 +147,15 @@ class TransactionOut(CamelModel):
     to_account_id: int | None
     created_at: dt.datetime
     updated_at: dt.datetime
+
+
+# ---------- Invoices ----------
+
+
+class InvoiceOut(CamelModel):
+    id: int
+    filename: str
+    content_type: str
+    size_bytes: int
+    status: str
+    created_at: dt.datetime
