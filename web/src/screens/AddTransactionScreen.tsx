@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChipSelector } from '../components/ChipSelector';
 import { DateStepper } from '../components/DateStepper';
 import { OpeningBalancePrompt } from '../components/OpeningBalancePrompt';
+import { PayeeField } from '../components/PayeeField';
 import { Banner, Field, Input, PrimaryButton, Screen, SecondaryButton } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { Transaction, TransactionDraft, TransactionType } from '../types';
@@ -28,7 +29,7 @@ const keepIfPresent = (value: string | null, options: string[]) =>
 export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const { data, actions } = useData();
   const { settings, accounts } = data;
-  const { categories, paymentModes, paymentApps, items, payees, incomeSources } = settings;
+  const { categories, paymentModes, paymentApps, items, incomeSources } = settings;
   const symbol = settings.preferences.currencySymbol;
 
   const [type, setType] = useState<TransactionType>(editing?.type ?? 'expense');
@@ -89,13 +90,6 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     const query = itemPurpose.trim().toLowerCase();
     return items.filter((item) => item.toLowerCase() !== query && item.toLowerCase().includes(query)).slice(0, 8);
   }, [items, itemPurpose]);
-
-  const typedPayee = payee.trim();
-  const canSavePayee = !!typedPayee && !payees.some((p) => p.toLowerCase() === typedPayee.toLowerCase());
-  const payeeSuggestions = useMemo(() => {
-    const query = typedPayee.toLowerCase();
-    return payees.filter((p) => p.toLowerCase() !== query && p.toLowerCase().includes(query)).slice(0, 8);
-  }, [payees, typedPayee]);
 
   // When options are renamed or deleted in Settings, drop selections that no longer exist.
   // Skipped while editing so an old transaction keeps its original values.
@@ -338,29 +332,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           </Field>
         )}
 
-        {type === 'expense' && (
-          <Field label="Payee">
-            <Input value={payee} onChangeText={setPayee} placeholder="Person or merchant" aria-label="Payee" />
-            {(payeeSuggestions.length > 0 || canSavePayee) && (
-              <div className="suggestions">
-                {payeeSuggestions.map((p) => (
-                  <button key={p} type="button" className="suggestion" onClick={() => setPayee(p)}>
-                    {p}
-                  </button>
-                ))}
-                {canSavePayee && (
-                  <button
-                    type="button"
-                    className="suggestion save"
-                    onClick={() => actions.setPayees([...payees, typedPayee])}
-                  >
-                    + Save “{typedPayee}” as quick pick
-                  </button>
-                )}
-              </div>
-            )}
-          </Field>
-        )}
+        {type === 'expense' && <PayeeField value={payee} onChange={setPayee} />}
 
         {type === 'expense' && (
           <Field label="Payment Mode">

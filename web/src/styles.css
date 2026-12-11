@@ -794,6 +794,64 @@ input::placeholder {
   white-space: nowrap;
 }
 
+.mt-6 {
+  margin-top: 6px;
+}
+
+.btn-secondary.sm,
+.btn-outline.sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.btn-secondary:disabled,
+.btn-outline:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.scroll-anchor {
+  scroll-margin-top: 16px;
+}
+
+.invoice-line {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+}
+
+.line-amount {
+  width: 96px;
+  text-align: right;
+}
+
+.add-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.review-note {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--track);
+  font-size: 13px;
+  color: var(--label);
+}
+
+.add-manually {
+  margin-bottom: 12px;
+}
+
+.review-cancel {
+  width: 100%;
+  margin-top: 8px;
+}
+
 /* ---------- Add transaction ---------- */
 
 .amount-box {

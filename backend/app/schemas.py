@@ -145,6 +145,7 @@ class TransactionOut(CamelModel):
     payment_app_id: int | None
     account_id: int | None
     to_account_id: int | None
+    invoice_id: int | None
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -152,10 +153,32 @@ class TransactionOut(CamelModel):
 # ---------- Invoices ----------
 
 
+InvoiceName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+
+
+class InvoiceUpdate(CamelModel):
+    # Empty clears it, so the file name shows again.
+    name: InvoiceName
+
+
+class InvoiceLineIn(TransactionIn):
+    """One reviewed line of an invoice. With `id` it edits that saved transaction; without, it's new."""
+
+    id: int | None = None
+
+
 class InvoiceOut(CamelModel):
     id: int
     filename: str
+    name: str
     content_type: str
     size_bytes: int
-    status: str
+    # uploaded | read | unreadable | added (while transactions saved from it exist)
+    status: str = Field(validation_alias=AliasChoices("current_status", "status"))
     created_at: dt.datetime
+    # The suggestion once read: merchant, date, total, currency, paymentMode, notes, isInvoice,
+    # and lines of {item, amount, category, subcategory}. Already camelCase.
+    reading: dict | None
+    added_count: int
+    # The transactions saved from it, oldest first.
+    transaction_ids: list[int]

@@ -91,3 +91,41 @@ export type AppData = {
   goals: Goal[];
   recurring: Recurring[];
 };
+
+/** One expense read from an invoice. Names are the user's own (or null). */
+export type InvoiceLine = {
+  item: string;
+  amount: number;
+  category: string | null;
+  subcategory: string | null;
+};
+
+/** What was read from an invoice: a suggestion, not saved transactions. */
+export type InvoiceReading = {
+  isInvoice: boolean;
+  merchant: string;
+  /** YYYY-MM-DD, or null if the invoice shows none. */
+  date: string | null;
+  currency: string | null;
+  total: number | null;
+  paymentMode: string | null;
+  lines: InvoiceLine[];
+  notes: string;
+};
+
+export type Invoice = {
+  id: number;
+  /** The uploaded file's own name. */
+  filename: string;
+  /** The user's own name for it; empty if none. */
+  name: string;
+  contentType: string;
+  sizeBytes: number;
+  /** "uploaded" → "read" → "added", or "unreadable" if the PDF couldn't be read. */
+  status: 'uploaded' | 'read' | 'added' | 'unreadable';
+  createdAt: string;
+  reading: InvoiceReading | null;
+  addedCount: number;
+  /** Transactions saved from this invoice; reviewing again edits these instead of adding new ones. */
+  transactionIds: number[];
+};

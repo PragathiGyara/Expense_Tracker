@@ -4,7 +4,7 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 # SQLite file next to the backend folder by default; override with DATABASE_URL.
@@ -38,3 +38,27 @@ def get_db() -> Iterator[Session]:
     """FastAPI dependency: one session per request."""
     with SessionLocal() as session:
         yield session
+
+
+# Columns added after their table was first created. create_all() only makes missing tables,
+# so existing databases get these added on startup. Each needs a default for the rows already there.
+ADDED_COLUMNS = [
+    ("invoices", "name", "VARCHAR(100) NOT NULL DEFAULT ''"),
+    ("invoices", "reading_json", "TEXT NOT NULL DEFAULT ''"),
+    ("invoices", "added_count", "INTEGER NOT NULL DEFAULT 0"),  # no longer used; counted from transactions
+    ("transactions", "invoice_id", "INTEGER REFERENCES invoices(id) ON DELETE SET NULL"),
+]
+
+
+def add_missing_columns() -> list[str]:
+    """Adds any ADDED_COLUMNS an existing database lacks. Returns what was added."""
+    inspector = inspect(engine)
+    added = []
+    with engine.begin() as conn:
+        for table, column, ddl in ADDED_COLUMNS:
+            if not inspector.has_table(table):
+                continue
+            if column not in {c["name"] for c in inspector.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+                added.append(f"{table}.{column}")
+    return added

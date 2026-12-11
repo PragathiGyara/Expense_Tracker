@@ -27,6 +27,11 @@ type Result = Promise<string | null>;
 type Actions = {
   // Transactions (backend).
   addTransaction: (draft: TransactionDraft) => Result;
+  /**
+   * Makes an invoice's transactions exactly these lines, all or none: lines with an `id` update that
+   * transaction, lines without are created, and the invoice's other transactions are deleted.
+   */
+  saveInvoiceTransactions: (invoiceId: number, lines: (TransactionDraft & { id?: string })[]) => Result;
   updateTransaction: (id: string, draft: TransactionDraft) => Result;
   deleteTransaction: (id: string) => Result;
   // Lists (backend).
@@ -256,6 +261,16 @@ export function DataProvider({
 
     return {
       addTransaction: (draft) => run(() => api('POST', '/transactions', toApi(draft)), true),
+      saveInvoiceTransactions: (invoiceId, lines) =>
+        run(
+          () =>
+            api(
+              'PUT',
+              `/invoices/${invoiceId}/transactions`,
+              lines.map(({ id, ...draft }) => ({ ...toApi(draft), id: id ? Number(id) : null })),
+            ),
+          true,
+        ),
       updateTransaction: (id, draft) => run(() => api('PUT', `/transactions/${id}`, toApi(draft)), true),
       deleteTransaction: (id) => run(() => api('DELETE', `/transactions/${id}`)),
 

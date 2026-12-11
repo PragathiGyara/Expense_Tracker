@@ -87,11 +87,12 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   return data as T;
 }
 
-/** Uploads one file as the form field "file". The browser sets the multipart Content-Type itself. */
-export async function apiUpload<T>(path: string, file: File): Promise<T> {
+/** Uploads one file as the form field "file", plus any text fields. The browser sets the multipart Content-Type. */
+export async function apiUpload<T>(path: string, file: File, fields: Record<string, string> = {}): Promise<T> {
   const form = new FormData();
   form.append('file', file);
-  const { res, ms } = await send('POST', path, form, undefined, `${file.name} (${file.size} bytes)`);
+  Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+  const { res, ms } = await send('POST', path, form, undefined, { file: `${file.name} (${file.size} bytes)`, ...fields });
   const data = await res.json();
   console.info(`[api] ← ${res.status} POST ${path} ${ms}ms`, data);
   return data as T;

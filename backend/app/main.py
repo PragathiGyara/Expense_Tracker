@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .database import Base, SessionLocal, engine
+from .database import Base, SessionLocal, add_missing_columns, engine
 from .logging_setup import RequestLoggingMiddleware, install_db_logging, logger, setup_logging
 from .routers import auth, invoices, lists, preferences, transactions
 from .seed import seed_defaults
@@ -21,6 +21,8 @@ async def lifespan(_app: FastAPI):
     logger.info("Starting Expense Tracker API, database: %s", engine.url)
     # Creates any missing tables. Fine while the schema only grows; migrations come later if needed.
     Base.metadata.create_all(engine)
+    for column in add_missing_columns():
+        logger.info("Added column %s to the existing database", column)
     with SessionLocal() as db:
         seed_defaults(db)
     logger.info("Ready. Try the endpoints at /docs")

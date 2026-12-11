@@ -75,7 +75,7 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
       <Nav active={tab} onChange={changeTab} userId={user.userId} onLogout={onLogout} />
       <main className="main">
         {tab === 'dashboard' && <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />}
-        {tab === 'invoice' && <InvoiceScreen />}
+        {tab === 'invoice' && <InvoiceScreen onAddManually={() => setTab('add')} />}
         {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} />}
         {tab === 'analysis' && <AnalysisScreen />}
         {tab === 'manage' && <FinancialManagementScreen />}

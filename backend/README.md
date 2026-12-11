@@ -20,6 +20,14 @@ python3 -m venv .venv
 The API runs at http://127.0.0.1:9045. Interactive docs, where you can try every endpoint, are at
 http://127.0.0.1:9045/docs.
 
+## Reading invoices
+
+`POST /invoices/{id}/read` reads digital PDFs on this server, with no outside service (see
+`app/invoice_reader.py`). It understands GST tax invoices laid out like Swiggy Instamart's: numbered
+item rows, an "Invoice Value" line, charges, then the amount paid. It checks that the items and
+charges add up to the amount paid. Scanned PDFs, other layouts and totals that don't add up get
+"Not able to process this document. Please add the transactions manually." and status `unreadable`.
+
 ## Tests
 
 ```bash
@@ -79,8 +87,11 @@ Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are a
 | GET    | `/transactions/{id}`                  | One transaction                                            |
 | PUT    | `/transactions/{id}`                  | Replace a transaction (same rules as saving)               |
 | DELETE | `/transactions/{id}`                  | Delete a transaction                                       |
-| POST   | `/invoices`                           | Upload an invoice: form field `file`, a PDF, JPG or PNG up to 10 MB |
+| POST   | `/invoices`                           | Upload an invoice: form field `file`, a PDF up to 10 MB, and optionally `name` |
 | GET    | `/invoices`                           | Uploaded invoices, newest first                            |
+| PATCH  | `/invoices/{id}`                      | Set or clear the invoice's own `name` (the file name stays) |
+| POST   | `/invoices/{id}/read`                 | Read the PDF and suggest expense lines (saved as `reading`; no transactions yet) |
+| PUT    | `/invoices/{id}/transactions`         | Save the reviewed lines, all or none. Lines with `id` update that transaction, lines without are created, and the invoice's other transactions are deleted, so saving again never duplicates |
 | GET    | `/invoices/{id}/file`                 | The uploaded file itself                                   |
 | DELETE | `/invoices/{id}`                      | Delete the invoice and its file                            |
 

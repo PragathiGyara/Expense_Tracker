@@ -4,9 +4,10 @@ Money is stored as whole paise (₹99.50 → 9950) so sums never pick up roundin
 The API converts to and from rupees.
 """
 
+import json
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -131,6 +132,9 @@ class Transaction(UserOwned, Base):
     # Transfer only: destination account.
     to_account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
 
+    # Set when the transaction was saved from an invoice; reviewing that invoice again edits it.
+    invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), default=None, index=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -140,16 +144,38 @@ class Transaction(UserOwned, Base):
 
 
 class Invoice(UserOwned, Base):
-    """An uploaded bill or receipt (PDF or photo). The file itself is kept on disk, see routers/invoices.py.
+    """An uploaded bill (a PDF). The file itself is kept on disk, see routers/invoices.py.
 
-    Reading it into transactions comes later; until then status stays "uploaded".
+    `status` is "uploaded", "read" (suggested lines are in `reading`) or "unreadable". The API reports
+    "added" instead while any transaction saved from it still exists (`current_status`).
     """
 
     __tablename__ = "invoices"
 
-    filename: Mapped[str] = mapped_column(String(255))  # as the user named it, shown in the app
+    filename: Mapped[str] = mapped_column(String(255))  # the uploaded file's own name, kept as it was
+    name: Mapped[str] = mapped_column(String(100), default="")  # optional name the user gives it, e.g. "Dec groceries"
     stored_name: Mapped[str] = mapped_column(String(64), unique=True)  # name on disk, chosen by us
     content_type: Mapped[str] = mapped_column(String(50))
     size_bytes: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="uploaded")
+    # The suggested transactions as JSON (see invoice_reader.read_pdf); empty until read.
+    reading_json: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    transactions: Mapped[list["Transaction"]] = relationship(viewonly=True, order_by="Transaction.id")
+
+    @property
+    def transaction_ids(self) -> list[int]:
+        return [tx.id for tx in self.transactions]
+
+    @property
+    def added_count(self) -> int:
+        return len(self.transactions)
+
+    @property
+    def current_status(self) -> str:
+        return "added" if self.transactions else self.status
+
+    @property
+    def reading(self) -> dict | None:
+        return json.loads(self.reading_json) if self.reading_json else None
