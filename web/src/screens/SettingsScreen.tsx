@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, List, Menu, Smartphone, SlidersHorizontal, Store, Tags, UserRound, Wallet } from 'lucide-react';
+import { Banknote, CreditCard, List, Menu, Smartphone, SlidersHorizontal, Store, Tags, UserRound, UsersRound, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AccountsCard } from '../components/AccountsCard';
 import { ChipSelector } from '../components/ChipSelector';
@@ -14,7 +14,7 @@ const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== i
 const CURRENCIES = ['₹', '$', '€', '£', '¥'];
 const KIND_LABELS = { Expense: 'expense', Income: 'income' } as const;
 
-type SectionKey = 'account' | 'categories' | 'accounts' | 'items' | 'payees' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
+type SectionKey = 'account' | 'categories' | 'accounts' | 'items' | 'payees' | 'people' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
 
 const SECTIONS: MenuSection<SectionKey>[] = [
   { key: 'account', title: 'Your account', icon: UserRound },
@@ -22,6 +22,7 @@ const SECTIONS: MenuSection<SectionKey>[] = [
   { key: 'accounts', title: 'Accounts', icon: Wallet },
   { key: 'items', title: 'Items', icon: List },
   { key: 'payees', title: 'Payees', icon: Store },
+  { key: 'people', title: 'People', icon: UsersRound },
   { key: 'incomeSources', title: 'Income Sources', icon: Banknote },
   { key: 'paymentModes', title: 'Payment Modes', icon: CreditCard },
   { key: 'paymentApps', title: 'Payment Apps', icon: Smartphone },
@@ -33,7 +34,7 @@ const HIGHLIGHT_MS = 2000;
 export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout: () => void }) {
   const { data, actions } = useData();
   const { settings } = data;
-  const { categories, items, payees, incomeSources, paymentModes, paymentApps, preferences } = settings;
+  const { categories, items, payees, people, incomeSources, paymentModes, paymentApps, preferences } = settings;
 
   const [kindLabel, setKindLabel] = useState<keyof typeof KIND_LABELS>('Expense');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -80,7 +81,7 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
     return other ? `"${other.name}" is already an ${other.kind} category.` : null;
   };
 
-  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`;
 
   return (
     <Screen
@@ -199,6 +200,22 @@ export function SettingsScreen({ userId, onLogout }: { userId: string; onLogout:
           onAdd={(name) => actions.setPayees([...payees, name])}
           onRename={(index, name) => actions.setPayees(replaceAt(payees, index, name))}
           onRemove={(index) => actions.setPayees(removeAt(payees, index))}
+        />
+      </Card>
+
+      <Card
+        collapsible
+        {...anchor('people')}
+        title="People"
+        summary={count(people.length, 'person', 'people')}
+        description="Family and friends you send money to or receive money from, offered as quick picks on the People tab."
+      >
+        <EditableList
+          items={people}
+          addPlaceholder="New person (e.g. Mom)"
+          onAdd={(name) => actions.setPeople([...people, name])}
+          onRename={(index, name) => actions.setPeople(replaceAt(people, index, name))}
+          onRemove={(index) => actions.setPeople(removeAt(people, index))}
         />
       </Card>
 

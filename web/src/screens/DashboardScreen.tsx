@@ -1,5 +1,6 @@
 import { AlertCircle, CalendarDays, LucideIcon, PieChart, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
 import { TransactionRow } from '../components/TransactionRow';
+import { PeopleLine } from '../components/PeopleLine';
 import { Card, EmptyState, ProgressBar, Screen, SecondaryButton } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { Transaction } from '../types';
@@ -106,6 +107,7 @@ export function DashboardScreen({ onEdit, onSeeAll }: Props) {
           <Tile label="Expenses" value={money(month.expense)} />
           <Tile label="Net" value={money(month.net, true)} />
         </div>
+        <PeopleLine sent={month.sent} received={month.received} money={money} />
       </Card>
 
       {dueRecurring.length > 0 && (

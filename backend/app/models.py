@@ -113,7 +113,7 @@ class IncomeSource(UserOwned, Base):
 class Transaction(UserOwned, Base):
     __tablename__ = "transactions"
 
-    type: Mapped[str] = mapped_column(String(10), index=True)  # "expense" | "income" | "transfer"
+    type: Mapped[str] = mapped_column(String(10), index=True)  # "expense" | "income" | "transfer" | "sent" | "received"
     amount_paise: Mapped[int] = mapped_column(Integer)
     date: Mapped[date] = mapped_column(Date, index=True)
 

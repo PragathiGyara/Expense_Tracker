@@ -8,6 +8,8 @@ const ICONS = {
   expense: 'arrow-up',
   income: 'arrow-down',
   transfer: 'swap-horizontal',
+  sent: 'paper-plane-outline',
+  received: 'cash-outline',
 } as const;
 
 export function TransactionRow({
@@ -24,8 +26,13 @@ export function TransactionRow({
   onOptions?: () => void;
   optionsOpen?: boolean;
 }) {
+  const person = tx.payee || 'someone';
   const title =
-    tx.itemPurpose ||
+    tx.type === 'sent'
+      ? `Sent to ${person}`
+      : tx.type === 'received'
+        ? `Received from ${person}`
+        : tx.itemPurpose ||
     tx.subcategory ||
     tx.category ||
     (tx.type === 'transfer' ? 'Transfer' : tx.type === 'income' ? 'Income' : 'Expense');
@@ -33,7 +40,9 @@ export function TransactionRow({
   const details =
     tx.type === 'transfer'
       ? `${tx.account ?? '?'} → ${tx.toAccount ?? '?'}`
-      : [
+      : tx.type === 'sent' || tx.type === 'received'
+        ? [tx.itemPurpose, tx.app ?? tx.mode, tx.account].filter(Boolean).join(' · ')
+        : [
           [tx.category, tx.subcategory].filter(Boolean).join(' › '),
           tx.payee,
           tx.app ?? tx.mode,
@@ -42,7 +51,7 @@ export function TransactionRow({
           .filter(Boolean)
           .join(' · ');
 
-  const signed = tx.type === 'income' ? tx.amount : tx.type === 'expense' ? -tx.amount : tx.amount;
+  const signed = tx.type === 'expense' || tx.type === 'sent' ? -tx.amount : tx.amount;
 
   return (
     <Pressable

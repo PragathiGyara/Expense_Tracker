@@ -1663,3 +1663,36 @@ button.bar-row:hover .body {
     left: calc(50% + var(--sidebar-width) / 2);
   }
 }
+
+/* Money sent to / received from family and friends. */
+.tx-amount.sent,
+.tx-amount.received {
+  color: #6d28d9;
+}
+
+.segmented.compact {
+  margin-bottom: 8px;
+}
+
+.segmented.compact button {
+  height: 34px;
+  font-size: 14px;
+}
+
+.people-hint {
+  margin: 0 0 16px;
+}
+
+.people-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.people-line svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #6d28d9;
+}

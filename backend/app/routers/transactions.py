@@ -1,18 +1,20 @@
 """Saving and reading transactions.
 
-Rules per type (the same ones the Add Transaction form applies):
+Rules per type (the same ones the Add Transaction form applies). "Sent" and "Received" are money
+given to or received from family and friends: they change account balances but are not spending
+or income.
 
-| Field            | Expense   | Income        | Transfer             |
-|------------------|-----------|---------------|----------------------|
-| amount, date     | required  | required      | required             |
-| category         | optional  | **required**  | not allowed          |
-| subcategory      | optional  | optional      | not allowed          |
-| itemPurpose      | required  | not allowed   | optional (a note)    |
-| payee            | optional  | not allowed   | not allowed          |
-| incomeSource     | no        | **required**  | not allowed          |
-| paymentMode/App  | optional  | not allowed   | not allowed          |
-| account          | optional  | **required**  | required ("from")    |
-| toAccount        | no        | not allowed   | required, ≠ account  |
+| Field            | Expense   | Income        | Transfer             | Sent         | Received      |
+|------------------|-----------|---------------|----------------------|--------------|---------------|
+| amount, date     | required  | required      | required             | required     | required      |
+| category         | optional  | **required**  | not allowed          | not allowed  | not allowed   |
+| subcategory      | optional  | optional      | not allowed          | not allowed  | not allowed   |
+| itemPurpose      | required  | not allowed   | optional (a note)    | optional     | optional      |
+| payee            | optional  | not allowed   | not allowed          | **required** (the person) ||
+| incomeSource     | no        | **required**  | not allowed          | not allowed  | not allowed   |
+| paymentMode/App  | optional  | not allowed   | not allowed          | optional     | not allowed   |
+| account          | optional  | **required**  | required ("from")    | optional     | **required**  |
+| toAccount        | no        | not allowed   | required, ≠ account  | not allowed  | not allowed   |
 """
 
 import datetime as dt
@@ -71,8 +73,10 @@ def validate(db: Session, body: TransactionIn, user_id: int) -> None:
             errors.add(field, f"{label} {obj_id} does not exist.")
         return obj
 
+    people = t in ("sent", "received")
+
     # Category and subcategory (expense and income).
-    if t == "transfer":
+    if t == "transfer" or people:
         not_allowed("categoryId", body.category_id)
         not_allowed("subcategoryId", body.subcategory_id)
     else:
@@ -97,12 +101,15 @@ def validate(db: Session, body: TransactionIn, user_id: int) -> None:
         not_allowed("payee", body.payee)
         if required("incomeSourceId", body.income_source_id, "Choose who the income was received from."):
             must_exist("incomeSourceId", IncomeSource, body.income_source_id, "Income source")
+    elif people:
+        required("payee", body.payee, "Enter who the money was sent to." if t == "sent" else "Enter who sent the money.")
+        not_allowed("incomeSourceId", body.income_source_id)
     else:
         not_allowed("payee", body.payee)
         not_allowed("incomeSourceId", body.income_source_id)
 
-    # Payment mode and app (expense only).
-    if t == "expense":
+    # Payment mode and app (expense and money sent).
+    if t in ("expense", "sent"):
         mode = must_exist("paymentModeId", PaymentMode, body.payment_mode_id, "Payment mode")
         app = must_exist("paymentAppId", PaymentApp, body.payment_app_id, "Payment app")
         if app is not None and (mode is None or not mode.uses_app):
@@ -114,6 +121,8 @@ def validate(db: Session, body: TransactionIn, user_id: int) -> None:
     # Accounts.
     if t == "income":
         required("accountId", body.account_id, "Choose the account the income was received into.")
+    if t == "received":
+        required("accountId", body.account_id, "Choose the account the money was received into.")
     if t == "transfer":
         required("accountId", body.account_id, "Choose the account to transfer from.")
         required("toAccountId", body.to_account_id, "Choose the account to transfer to.")

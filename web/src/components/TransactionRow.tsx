@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeftRight, ArrowUp, EllipsisVertical, X } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, EllipsisVertical, HandCoins, Send, X } from 'lucide-react';
 import { Transaction } from '../types';
 import { formatMoney } from '../utils/money';
 
@@ -6,6 +6,8 @@ const ICONS = {
   expense: ArrowUp,
   income: ArrowDown,
   transfer: ArrowLeftRight,
+  sent: Send,
+  received: HandCoins,
 } as const;
 
 export function TransactionRow({
@@ -22,8 +24,13 @@ export function TransactionRow({
   onOptions?: () => void;
   optionsOpen?: boolean;
 }) {
+  const person = tx.payee || 'someone';
   const title =
-    tx.itemPurpose ||
+    tx.type === 'sent'
+      ? `Sent to ${person}`
+      : tx.type === 'received'
+        ? `Received from ${person}`
+        : tx.itemPurpose ||
     tx.subcategory ||
     tx.category ||
     (tx.type === 'transfer' ? 'Transfer' : tx.type === 'income' ? 'Income' : 'Expense');
@@ -31,11 +38,13 @@ export function TransactionRow({
   const details =
     tx.type === 'transfer'
       ? `${tx.account ?? '?'} → ${tx.toAccount ?? '?'}`
-      : [[tx.category, tx.subcategory].filter(Boolean).join(' › '), tx.payee, tx.app ?? tx.mode, tx.account]
+      : tx.type === 'sent' || tx.type === 'received'
+        ? [tx.itemPurpose, tx.app ?? tx.mode, tx.account].filter(Boolean).join(' · ')
+        : [[tx.category, tx.subcategory].filter(Boolean).join(' › '), tx.payee, tx.app ?? tx.mode, tx.account]
           .filter(Boolean)
           .join(' · ');
 
-  const signed = tx.type === 'expense' ? -tx.amount : tx.amount;
+  const signed = tx.type === 'expense' || tx.type === 'sent' ? -tx.amount : tx.amount;
   const Icon = ICONS[tx.type];
 
   const content = (

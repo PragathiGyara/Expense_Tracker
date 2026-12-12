@@ -149,6 +149,42 @@ def test_transfer(client, lookup):
     assert client.post("/transactions", json=body).status_code == 201
 
 
+# ---------- Sent to / received from people ----------
+
+
+def test_money_sent_to_a_person(client, lookup):
+    body = {"type": "sent", "amount": 5000, "date": "2026-12-05"}
+    assert error_fields(client.post("/transactions", json=body)) == {"payee"}
+    body |= {
+        "payee": " Mom ",
+        "itemPurpose": "Diwali",
+        "paymentModeId": lookup["mode"]["Online"],
+        "paymentAppId": lookup["app"]["Google Pay"],
+        "accountId": lookup["acc"]["HDFC"],
+    }
+    res = client.post("/transactions", json=body)
+    assert res.status_code == 201, res.text
+    assert (res.json()["type"], res.json()["payee"], res.json()["itemPurpose"]) == ("sent", "Mom", "Diwali")
+    # Not spending: no categories, income sources or "to" accounts.
+    bad = body | {
+        "categoryId": lookup["cat"]["Food"],
+        "incomeSourceId": lookup["src"],
+        "toAccountId": lookup["acc"]["SBI"],
+    }
+    assert error_fields(client.post("/transactions", json=bad)) == {"categoryId", "incomeSourceId", "toAccountId"}
+
+
+def test_money_received_from_a_person(client, lookup):
+    body = {"type": "received", "amount": 2000, "date": "2026-12-05"}
+    assert error_fields(client.post("/transactions", json=body)) == {"payee", "accountId"}
+    body |= {"payee": "Dad", "accountId": lookup["acc"]["SBI"]}
+    assert client.post("/transactions", json=body).status_code == 201
+    # How it was paid is only recorded for money going out.
+    bad = body | {"paymentModeId": lookup["mode"]["Online"]}
+    assert error_fields(client.post("/transactions", json=bad)) == {"paymentModeId"}
+    assert [t["type"] for t in client.get("/transactions", params={"type": "received"}).json()] == ["received"]
+
+
 # ---------- Amount ----------
 
 

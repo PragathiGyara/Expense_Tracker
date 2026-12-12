@@ -17,13 +17,14 @@ const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== i
 const CURRENCIES = ['₹', '$', '€', '£', '¥'];
 const KIND_LABELS = { Expense: 'expense', Income: 'income' } as const;
 
-type SectionKey = 'categories' | 'accounts' | 'items' | 'payees' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
+type SectionKey = 'categories' | 'accounts' | 'items' | 'payees' | 'people' | 'incomeSources' | 'paymentModes' | 'paymentApps' | 'preferences';
 
 const SECTIONS: MenuSection<SectionKey>[] = [
   { key: 'categories', title: 'Categories', icon: 'pricetags-outline' },
   { key: 'accounts', title: 'Accounts', icon: 'wallet-outline' },
   { key: 'items', title: 'Items', icon: 'list-outline' },
   { key: 'payees', title: 'Payees', icon: 'storefront-outline' },
+  { key: 'people', title: 'People', icon: 'people-outline' },
   { key: 'incomeSources', title: 'Income Sources', icon: 'cash-outline' },
   { key: 'paymentModes', title: 'Payment Modes', icon: 'card-outline' },
   { key: 'paymentApps', title: 'Payment Apps', icon: 'phone-portrait-outline' },
@@ -35,7 +36,7 @@ const HIGHLIGHT_MS = 2000;
 export function SettingsScreen() {
   const { data, actions } = useData();
   const { settings } = data;
-  const { categories, items, payees, incomeSources, paymentModes, paymentApps, preferences } = settings;
+  const { categories, items, payees, people, incomeSources, paymentModes, paymentApps, preferences } = settings;
 
   const [kindLabel, setKindLabel] = useState<keyof typeof KIND_LABELS>('Expense');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -83,7 +84,7 @@ export function SettingsScreen() {
     return other ? `"${other.name}" is already an ${other.kind} category.` : null;
   };
 
-  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`;
 
   return (
     <Screen
@@ -182,6 +183,22 @@ export function SettingsScreen() {
           onAdd={(name) => update({ payees: [...payees, name] })}
           onRename={(index, name) => update({ payees: replaceAt(payees, index, name) })}
           onRemove={(index) => update({ payees: removeAt(payees, index) })}
+        />
+      </Card>
+
+      <Card
+        collapsible
+        {...anchor('people')}
+        title="People"
+        summary={count(people.length, 'person', 'people')}
+        description="Family and friends you send money to or receive money from, offered as quick picks on the People tab."
+      >
+        <EditableList
+          items={people}
+          addPlaceholder="New person (e.g. Mom)"
+          onAdd={(name) => update({ people: [...people, name] })}
+          onRename={(index, name) => update({ people: replaceAt(people, index, name) })}
+          onRemove={(index) => update({ people: removeAt(people, index) })}
         />
       </Card>
 

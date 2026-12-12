@@ -1,4 +1,7 @@
-import { Account, Transaction } from '../types';
+import { Account, Transaction, TransactionType } from '../types';
+
+/** Money sent to or received from family and friends: not spending, not income. */
+export const isPeopleType = (type: TransactionType) => type === 'sent' || type === 'received';
 import { periodKey } from './date';
 
 export function accountBalance(account: Account, transactions: Transaction[]) {
@@ -6,6 +9,8 @@ export function accountBalance(account: Account, transactions: Transaction[]) {
   for (const tx of transactions) {
     if (tx.type === 'income' && tx.account === account.name) balance += tx.amount;
     if (tx.type === 'expense' && tx.account === account.name) balance -= tx.amount;
+    if (tx.type === 'received' && tx.account === account.name) balance += tx.amount;
+    if (tx.type === 'sent' && tx.account === account.name) balance -= tx.amount;
     if (tx.type === 'transfer') {
       if (tx.account === account.name) balance -= tx.amount;
       if (tx.toAccount === account.name) balance += tx.amount;
@@ -18,14 +23,19 @@ export function accountBalance(account: Account, transactions: Transaction[]) {
 export const inMonth = (transactions: Transaction[], month: string, salaryAtMonthEnd: boolean) =>
   transactions.filter((tx) => periodKey(tx.date, salaryAtMonthEnd) === month);
 
+/** Income and spending. Money sent to / received from people is kept apart and left out of `net`. */
 export function totals(transactions: Transaction[]) {
   let income = 0;
   let expense = 0;
+  let sent = 0;
+  let received = 0;
   for (const tx of transactions) {
     if (tx.type === 'income') income += tx.amount;
     if (tx.type === 'expense') expense += tx.amount;
+    if (tx.type === 'sent') sent += tx.amount;
+    if (tx.type === 'received') received += tx.amount;
   }
-  return { income, expense, net: income - expense };
+  return { income, expense, net: income - expense, sent, received };
 }
 
 /** Sums expense amounts by a field, largest first. Missing values group as "Uncategorised". */

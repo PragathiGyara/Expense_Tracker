@@ -1,4 +1,6 @@
-export type TransactionType = 'expense' | 'income' | 'transfer';
+/** "sent" / "received": money given to or received from family and friends. It moves account balances but
+ * counts as neither spending nor income. */
+export type TransactionType = 'expense' | 'income' | 'transfer' | 'sent' | 'received';
 export type CategoryKind = 'expense' | 'income';
 
 export type Category = {
@@ -25,6 +27,8 @@ export type Settings = {
   items: string[];
   /** People or merchants paid for expenses, offered as quick picks under Payee. */
   payees: string[];
+  /** Family and friends money is sent to or received from, offered as quick picks. */
+  people: string[];
   /** Who income is received from (employer, clients…), offered as quick picks. */
   incomeSources: string[];
   paymentModes: PaymentMode[];

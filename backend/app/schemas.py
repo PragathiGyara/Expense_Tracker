@@ -110,7 +110,9 @@ class PaymentModeOut(NamedOut):
 
 # ---------- Transactions ----------
 
-TransactionType = Literal["expense", "income", "transfer"]
+# "sent" / "received": money given to or from family and friends. It moves account balances
+# but is neither spending nor income.
+TransactionType = Literal["expense", "income", "transfer", "sent", "received"]
 
 
 class TransactionIn(CamelModel):

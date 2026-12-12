@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   items: ['Tea', 'Coffee', 'Petrol', 'Vegetables', 'Milk'],
   payees: [],
+  people: [],
   incomeSources: [],
   paymentModes: [
     { name: 'Online', usesApp: true },
@@ -83,6 +84,7 @@ function normalizeSettings(data: any): Settings {
     categories,
     items: isStringArray(data?.items) ? data.items : d.items,
     payees: isStringArray(data?.payees) ? data.payees : d.payees,
+    people: isStringArray(data?.people) ? data.people : d.people,
     incomeSources: isStringArray(data?.incomeSources) ? data.incomeSources : d.incomeSources,
     paymentModes,
     paymentApps: isStringArray(data?.paymentApps) ? data.paymentApps : d.paymentApps,

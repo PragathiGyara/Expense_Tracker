@@ -1,15 +1,16 @@
 import { ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { ChipSelector } from '../components/ChipSelector';
+import { PeopleLine } from '../components/PeopleLine';
 import { TransactionRow } from '../components/TransactionRow';
 import { Card, EmptyState, Input, MonthStepper, Screen } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { Transaction } from '../types';
 import { currentPeriod, formatRelativeDate, monthKey, periodKey } from '../utils/date';
-import { sortNewestFirst, totals } from '../utils/finance';
+import { isPeopleType, sortNewestFirst, totals } from '../utils/finance';
 import { formatMoney } from '../utils/money';
 
-const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer'] as const;
+const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer', 'People'] as const;
 
 export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => void }) {
   const { data, actions } = useData();
@@ -86,7 +87,8 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
     const key = monthKey(month);
     return sortNewestFirst(transactions).filter((tx) => {
       if (!allTime && periodKey(tx.date, salaryAtMonthEnd) !== key) return false;
-      if (typeFilter !== 'All' && tx.type !== typeFilter.toLowerCase()) return false;
+      if (typeFilter === 'People' ? !isPeopleType(tx.type) : typeFilter !== 'All' && tx.type !== typeFilter.toLowerCase())
+        return false;
       if (category && tx.category !== category) return false;
       if (account && tx.account !== account && tx.toAccount !== account) return false;
       if (!query) return true;
@@ -174,6 +176,7 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
         <SummaryItem label="Expenses" value={formatMoney(summary.expense, symbol)} />
         <SummaryItem label="Net" value={formatMoney(summary.net, symbol, { signed: true })} />
       </div>
+      <PeopleLine sent={summary.sent} received={summary.received} money={(n) => formatMoney(n, symbol)} />
 
       {groups.length === 0 ? (
         <Card>

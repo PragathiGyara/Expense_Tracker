@@ -107,17 +107,20 @@ accounts SBI/HDFC/Wallet, payment modes Online/Cash, apps Google Pay/PhonePe).
 
 ### Transaction rules
 
-| Field             | Expense   | Income       | Transfer            |
-|-------------------|-----------|--------------|---------------------|
-| amount, date      | required  | required     | required            |
-| categoryId        | optional  | **required** | not allowed         |
-| subcategoryId     | optional  | optional     | not allowed         |
-| itemPurpose       | required  | not allowed  | optional (a note)   |
-| payee             | optional  | not allowed  | not allowed         |
-| incomeSourceId    | —         | **required** | not allowed         |
-| paymentModeId/App | optional  | not allowed  | not allowed         |
-| accountId         | optional  | **required** | required ("from")   |
-| toAccountId       | —         | not allowed  | required, ≠ from    |
+| Field             | Expense   | Income       | Transfer            | Sent         | Received     |
+|-------------------|-----------|--------------|---------------------|--------------|--------------|
+| amount, date      | required  | required     | required            | required     | required     |
+| categoryId        | optional  | **required** | not allowed         | not allowed  | not allowed  |
+| subcategoryId     | optional  | optional     | not allowed         | not allowed  | not allowed  |
+| itemPurpose       | required  | not allowed  | optional (a note)   | optional     | optional     |
+| payee             | optional  | not allowed  | not allowed         | **required** | **required** |
+| incomeSourceId    | —         | **required** | not allowed         | not allowed  | not allowed  |
+| paymentModeId/App | optional  | not allowed  | not allowed         | optional     | not allowed  |
+| accountId         | optional  | **required** | required ("from")   | optional     | **required** |
+| toAccountId       | —         | not allowed  | required, ≠ from    | not allowed  | not allowed  |
+
+`sent` and `received` are money given to or received from family and friends (the person goes in
+`payee`). They change account balances but count as neither spending nor income.
 
 Amounts are rupees with up to 2 decimals and are stored as whole paise. Problems come back as
 `422` with every issue listed: `{"detail": [{"field": "categoryId", "message": "Choose a category."}]}`.

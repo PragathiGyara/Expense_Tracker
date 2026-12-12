@@ -27,4 +27,6 @@ export const amountColor = {
   income: '#15803d',
   expense: '#111827',
   transfer: '#4b5563',
+  sent: '#6d28d9',
+  received: '#6d28d9',
 } as const;

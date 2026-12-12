@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
+import { PeopleLine } from '../components/PeopleLine';
 import { TransactionRow } from '../components/TransactionRow';
 import { Card, EmptyState, ProgressBar, Screen, SecondaryButton, ui } from '../components/ui';
 import { useData } from '../data/DataContext';
@@ -125,6 +126,7 @@ export function DashboardScreen({ onEdit, onSeeAll }: Props) {
           <Tile label="Expenses" value={money(month.expense)} />
           <Tile label="Net" value={money(month.net, true)} />
         </View>
+        <PeopleLine sent={month.sent} received={month.received} money={money} />
       </Card>
 
       {dueRecurring.length > 0 && (

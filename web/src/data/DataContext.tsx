@@ -59,6 +59,7 @@ type Actions = {
   update: <K extends 'budgets' | 'goals' | 'recurring'>(key: K, value: LocalData[K]) => void;
   setItems: (items: string[]) => void;
   setPayees: (payees: string[]) => void;
+  setPeople: (people: string[]) => void;
   setPreferences: (preferences: Preferences) => void;
   addRecurring: (draft: TransactionDraft, frequency: Recurring['frequency']) => void;
   /** Records the next occurrence as a transaction and moves the due date forward. */
@@ -113,6 +114,7 @@ function toAppData(remote: Remote, local: LocalData): AppData {
       })),
       items: local.items,
       payees: local.payees,
+      people: local.people,
       incomeSources: remote.incomeSources.map((s) => s.name),
       paymentModes: remote.paymentModes.map((m) => ({ name: m.name, usesApp: m.usesApp })),
       paymentApps: remote.paymentApps.map((a) => a.name),
@@ -209,7 +211,8 @@ export function DataProvider({
         categoryId: cat?.id ?? null,
         subcategoryId: cat && draft.subcategory ? find(cat.subcategories, draft.subcategory, 'Subcategory').id : null,
         itemPurpose: draft.type === 'income' ? '' : draft.itemPurpose,
-        payee: draft.type === 'expense' ? draft.payee : '',
+        // Expenses: the payee. Sent / received: the person.
+        payee: draft.type === 'income' || draft.type === 'transfer' ? '' : draft.payee,
         incomeSourceId: draft.type === 'income' ? idOf(d.incomeSources, draft.payee || null, 'Income source') : null,
         paymentModeId: idOf(d.paymentModes, draft.mode, 'Payment mode'),
         paymentAppId: idOf(d.paymentApps, draft.app, 'Payment app'),
@@ -351,6 +354,7 @@ export function DataProvider({
       update: (key, value) => setLocalSlice(key, value),
       setItems: (items) => setLocalSlice('items', items),
       setPayees: (payees) => setLocalSlice('payees', payees),
+      setPeople: (people) => setLocalSlice('people', people),
       setPreferences: (preferences) => setLocalSlice('preferences', preferences),
 
       addRecurring: (draft, frequency) => {

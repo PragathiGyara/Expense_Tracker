@@ -8,6 +8,7 @@ import { useData } from '../data/DataContext';
 import { colors } from '../theme';
 import { Transaction, TransactionDraft, TransactionType } from '../types';
 import { fromISODate, toISODate, today } from '../utils/date';
+import { isPeopleType } from '../utils/finance';
 import { formatMoney, parseAmount } from '../utils/money';
 
 type Props = {
@@ -21,7 +22,17 @@ const TYPES: { value: TransactionType; label: string }[] = [
   { value: 'expense', label: 'Expense' },
   { value: 'income', label: 'Income' },
   { value: 'transfer', label: 'Transfer' },
+  // Money given to or received from family and friends; the Sent / Received switch picks the type.
+  { value: 'sent', label: 'People' },
 ];
+
+const DIRECTIONS: { value: TransactionType; label: string }[] = [
+  { value: 'sent', label: 'Sent' },
+  { value: 'received', label: 'Received' },
+];
+
+/** Types that share the payee box: switching between them keeps what was typed. */
+const payeeGroup = (type: TransactionType) => (isPeopleType(type) ? 'people' : type);
 
 /** Keeps a selection only while it still exists in the (editable) option list. */
 const keepIfPresent = (value: string | null, options: string[]) =>
@@ -30,7 +41,7 @@ const keepIfPresent = (value: string | null, options: string[]) =>
 export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const { data, actions } = useData();
   const { settings, accounts } = data;
-  const { categories, paymentModes, paymentApps, items, payees, incomeSources } = settings;
+  const { categories, paymentModes, paymentApps, items, payees, people, incomeSources } = settings;
   const symbol = settings.preferences.currencySymbol;
 
   const [type, setType] = useState<TransactionType>(editing?.type ?? 'expense');
@@ -54,11 +65,15 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   const [balancePromptFor, setBalancePromptFor] = useState<string | null>(null);
 
   const isTransfer = type === 'transfer';
+  const isPeople = isPeopleType(type);
+  const isSent = type === 'sent';
+  const isReceived = type === 'received';
+  const usesPaymentMode = type === 'expense' || isSent;
   const categoryOptions = categories.filter((c) => c.kind === type).map((c) => c.name);
   const selectedCategory = categories.find((c) => c.name === category && c.kind === type);
   const subcategoryOptions = selectedCategory?.subcategories ?? [];
   const modeNames = paymentModes.map((m) => m.name);
-  const showPaymentApp = type === 'expense' && (paymentModes.find((m) => m.name === mode)?.usesApp ?? false);
+  const showPaymentApp = usesPaymentMode && (paymentModes.find((m) => m.name === mode)?.usesApp ?? false);
   const accountNames = accounts.map((a) => a.name);
   const isIncome = type === 'income';
 
@@ -69,7 +84,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
   /** Picking "Received into": ask for the opening balance if it was never set. */
   const selectAccount = (name: string | null) => {
     setAccount(name);
-    if (!name || !isIncome) return;
+    if (!name || !(isIncome || isReceived)) return;
     const picked = accounts.find((a) => a.name === name);
     // A just-added account isn't in `accounts` yet, and starts unset too.
     if (!picked?.openingBalanceSet) setBalancePromptFor(name);
@@ -101,12 +116,14 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
       .slice(0, 8);
   }, [items, itemPurpose]);
 
+  // Expenses suggest saved payees; money sent or received suggests saved people.
+  const savedNames = isPeople ? people : payees;
   const typedPayee = payee.trim();
-  const canSavePayee = !!typedPayee && !payees.some((p) => p.toLowerCase() === typedPayee.toLowerCase());
+  const canSavePayee = !!typedPayee && !savedNames.some((p) => p.toLowerCase() === typedPayee.toLowerCase());
   const payeeSuggestions = useMemo(() => {
     const query = typedPayee.toLowerCase();
-    return payees.filter((p) => p.toLowerCase() !== query && p.toLowerCase().includes(query)).slice(0, 8);
-  }, [payees, typedPayee]);
+    return savedNames.filter((p) => p.toLowerCase() !== query && p.toLowerCase().includes(query)).slice(0, 8);
+  }, [savedNames, typedPayee]);
 
   // When options are renamed or deleted in Settings, drop selections that no longer exist.
   // Skipped while editing so an old transaction keeps its original values.
@@ -140,8 +157,8 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     setType(next);
     setCategory(null);
     setSubcategory(null);
-    // Expense payees and income sources are different lists.
-    setPayee('');
+    // Expense payees, income sources and people are different lists.
+    if (payeeGroup(next) !== payeeGroup(type)) setPayee('');
     clearMessages();
   };
 
@@ -155,6 +172,16 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     if (type === 'expense' && !itemPurpose.trim()) {
       setError('Enter what the expense was for.');
       return;
+    }
+    if (isPeople) {
+      const missing = [
+        !payee.trim() && (isSent ? '“Sent to”' : '“Received from”'),
+        isReceived && !account && '“Received into”',
+      ].filter(Boolean);
+      if (missing.length) {
+        setError(`Fill in ${missing.join(' and ')}.`);
+        return;
+      }
     }
     if (isTransfer) {
       if (!account || !toAccount) {
@@ -171,12 +198,12 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
       type,
       amount: value,
       date: toISODate(date),
-      category: isTransfer ? null : category,
-      subcategory: isTransfer ? null : subcategory,
+      category: isTransfer || isPeople ? null : category,
+      subcategory: isTransfer || isPeople ? null : subcategory,
       // Income has no item field; an edited income keeps whatever it had before.
       itemPurpose: isIncome ? (editing?.type === 'income' ? editing.itemPurpose : '') : itemPurpose.trim(),
       payee: isTransfer ? '' : payee.trim(),
-      mode: type === 'expense' ? mode : null,
+      mode: usesPaymentMode ? mode : null,
       app: showPaymentApp ? paymentApp : null,
       account,
       toAccount: isTransfer ? toAccount : null,
@@ -191,7 +218,9 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     actions.addTransaction(draft);
 
     setError(null);
-    const label = draft.itemPurpose || draft.category || TYPES.find((t) => t.value === type)!.label;
+    const label = isPeople
+      ? `${isSent ? 'Sent to' : 'Received from'} ${draft.payee}`
+      : draft.itemPurpose || draft.category || TYPES.find((t) => t.value === type)!.label;
     setSavedMessage(
       `Saved: ${label} — ${formatMoney(value, symbol)}`,
     );
@@ -221,13 +250,13 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
       <View>
         <View style={styles.typeRow}>
           {TYPES.map((t) => {
-            const selected = t.value === type;
+            const selected = payeeGroup(t.value) === payeeGroup(type);
             return (
               <Pressable
                 key={t.value}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                onPress={() => handleTypeChange(t.value)}
+                onPress={() => !selected && handleTypeChange(t.value)}
                 style={[styles.typeButton, selected && styles.typeButtonSelected]}
               >
                 <Text style={[styles.typeText, selected && styles.typeTextSelected]}>{t.label}</Text>
@@ -235,6 +264,33 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
             );
           })}
         </View>
+
+        {isPeople && (
+          <>
+            <View style={[styles.typeRow, styles.directionRow]}>
+              {DIRECTIONS.map((d) => {
+                const selected = d.value === type;
+                return (
+                  <Pressable
+                    key={d.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => handleTypeChange(d.value)}
+                    style={[styles.typeButton, styles.directionButton, selected && styles.typeButtonSelected]}
+                  >
+                    <Text style={[styles.typeText, styles.directionText, selected && styles.typeTextSelected]}>
+                      {d.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.peopleHint}>
+              Money {isSent ? 'given to' : 'received from'} family or friends. It changes your account balance but
+              isn't counted as {isSent ? 'an expense' : 'income'}.
+            </Text>
+          </>
+        )}
 
         <Field label="Amount *">
           <View style={styles.amountRow}>
@@ -257,7 +313,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           <DateStepper value={date} onChange={setDate} />
         </Field>
 
-        {!isTransfer && (
+        {!isTransfer && !isPeople && (
           <Field label="Category">
             <ChipSelector
               options={categoryOptions}
@@ -279,7 +335,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           </Field>
         )}
 
-        {!isTransfer && selectedCategory && (
+        {!isTransfer && !isPeople && selectedCategory && (
           <Field label="Subcategory">
             <ChipSelector
               options={subcategoryOptions}
@@ -307,9 +363,9 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
                 setItemPurpose(text);
                 clearMessages();
               }}
-              placeholder={isTransfer ? 'e.g. Moved savings' : 'What was it for?'}
+              placeholder={isTransfer ? 'e.g. Moved savings' : isPeople ? 'e.g. Birthday gift' : 'What was it for?'}
             />
-            {!isTransfer && (itemSuggestions.length > 0 || canSaveItem) && (
+            {type === 'expense' && (itemSuggestions.length > 0 || canSaveItem) && (
               <View style={styles.suggestions}>
                 {itemSuggestions.map((item) => (
                   <Pressable
@@ -352,9 +408,16 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           </Field>
         )}
 
-        {type === 'expense' && (
-          <Field label="Payee">
-            <Input value={payee} onChangeText={setPayee} placeholder="Person or merchant" />
+        {(type === 'expense' || isPeople) && (
+          <Field label={isSent ? 'Sent to *' : isReceived ? 'Received from *' : 'Payee'}>
+            <Input
+              value={payee}
+              onChangeText={(text) => {
+                setPayee(text);
+                clearMessages();
+              }}
+              placeholder={isPeople ? 'e.g. Mom, Ravi' : 'Person or merchant'}
+            />
             {(payeeSuggestions.length > 0 || canSavePayee) && (
               <View style={styles.suggestions}>
                 {payeeSuggestions.map((p) => (
@@ -366,7 +429,9 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Save ${typedPayee} as a quick pick`}
-                    onPress={() => updateSettings({ payees: [...payees, typedPayee] })}
+                    onPress={() =>
+                      updateSettings(isPeople ? { people: [...people, typedPayee] } : { payees: [...payees, typedPayee] })
+                    }
                     style={[styles.suggestion, styles.saveItem]}
                   >
                     <Text style={[styles.suggestionText, styles.saveItemText]}>
@@ -379,7 +444,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           </Field>
         )}
 
-        {type === 'expense' && (
+        {usesPaymentMode && (
           <Field label="Payment Mode">
             <ChipSelector
               options={modeNames}
@@ -405,7 +470,9 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
           </Field>
         )}
 
-        <Field label={isTransfer ? 'From account *' : type === 'income' ? 'Received into' : 'Account'}>
+        <Field
+          label={isTransfer ? 'From account *' : isReceived ? 'Received into *' : isIncome ? 'Received into' : isSent ? 'From account' : 'Account'}
+        >
           <ChipSelector
             options={accountNames}
             selected={account}
@@ -480,6 +547,10 @@ const styles = StyleSheet.create({
   },
   typeText: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
   typeTextSelected: { color: colors.text },
+  directionRow: { marginBottom: 8 },
+  directionButton: { height: 34 },
+  directionText: { fontSize: 14 },
+  peopleHint: { marginBottom: 16, fontSize: 13, color: colors.textMuted },
   amountRow: {
     height: 58,
     flexDirection: 'row',

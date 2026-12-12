@@ -2,24 +2,41 @@ import { useMemo } from 'react';
 import { useData } from '../data/DataContext';
 import { Field, Input } from './ui';
 
+type Props = {
+  value: string;
+  onChange: (name: string) => void;
+  /** Which saved list to suggest from: payees for expenses, people for money sent or received. */
+  list?: 'payees' | 'people';
+  label?: string;
+  placeholder?: string;
+};
+
 /**
- * Payee box with the saved payees as quick picks: matching ones show as you type, and a new name
- * can be saved with "+ Save … as quick pick". Used by the Add transaction form and invoice review.
+ * Name box with a saved list as quick picks: matching names show as you type, and a new name can be
+ * saved with "+ Save … as quick pick". Used for payees (Add transaction form, invoice review) and for
+ * the person money was sent to or received from.
  */
-export function PayeeField({ value, onChange }: { value: string; onChange: (payee: string) => void }) {
+export function PayeeField({
+  value,
+  onChange,
+  list = 'payees',
+  label = 'Payee',
+  placeholder = 'Person or merchant',
+}: Props) {
   const { data, actions } = useData();
-  const { payees } = data.settings;
+  const saved = data.settings[list];
+  const save = list === 'people' ? actions.setPeople : actions.setPayees;
 
   const typed = value.trim();
-  const canSave = !!typed && !payees.some((p) => p.toLowerCase() === typed.toLowerCase());
+  const canSave = !!typed && !saved.some((p) => p.toLowerCase() === typed.toLowerCase());
   const suggestions = useMemo(() => {
     const query = typed.toLowerCase();
-    return payees.filter((p) => p.toLowerCase() !== query && p.toLowerCase().includes(query)).slice(0, 8);
-  }, [payees, typed]);
+    return saved.filter((p) => p.toLowerCase() !== query && p.toLowerCase().includes(query)).slice(0, 8);
+  }, [saved, typed]);
 
   return (
-    <Field label="Payee">
-      <Input value={value} onChangeText={onChange} placeholder="Person or merchant" aria-label="Payee" />
+    <Field label={label}>
+      <Input value={value} onChangeText={onChange} placeholder={placeholder} aria-label={label.replace(' *', '')} />
       {(suggestions.length > 0 || canSave) && (
         <div className="suggestions">
           {suggestions.map((p) => (
@@ -28,7 +45,7 @@ export function PayeeField({ value, onChange }: { value: string; onChange: (paye
             </button>
           ))}
           {canSave && (
-            <button type="button" className="suggestion save" onClick={() => actions.setPayees([...payees, typed])}>
+            <button type="button" className="suggestion save" onClick={() => save([...saved, typed])}>
               + Save “{typed}” as quick pick
             </button>
           )}
