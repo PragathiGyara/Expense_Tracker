@@ -9,10 +9,20 @@ import { useData } from '../data/DataContext';
 import { colors } from '../theme';
 import { Transaction } from '../types';
 import { currentPeriod, formatRelativeDate, monthKey, periodKey } from '../utils/date';
-import { isPeopleType, sortNewestFirst, totals } from '../utils/finance';
+import { isPeopleType, sortByTitle, sortNewestFirst, totals } from '../utils/finance';
 import { formatMoney } from '../utils/money';
 
 const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer', 'People'] as const;
+/** How transactions are ordered within each day. */
+const ARRANGE_OPTIONS = ['Latest first', 'A–Z', 'Amount: high to low', 'Amount: low to high'] as const;
+type Arrange = (typeof ARRANGE_OPTIONS)[number];
+/** Short names for the Arrange button. */
+const ARRANGE_SHORT: Record<Arrange, string> = {
+  'Latest first': 'Latest first',
+  'A–Z': 'A–Z',
+  'Amount: high to low': 'Amount ↓',
+  'Amount: low to high': 'Amount ↑',
+};
 
 export function TransactionsScreen({
   onEdit,
@@ -34,6 +44,8 @@ export function TransactionsScreen({
   const [category, setCategory] = useState<string | null>(null);
   const [account, setAccount] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [arrange, setArrange] = useState<Arrange>('Latest first');
+  const [showArrange, setShowArrange] = useState(false);
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -71,8 +83,16 @@ export function TransactionsScreen({
   const groups = useMemo(() => {
     const map = new Map<string, Transaction[]>();
     for (const tx of filtered) map.set(tx.date, [...(map.get(tx.date) ?? []), tx]);
-    return [...map.entries()];
-  }, [filtered]);
+    // Days stay newest first; the other options order the transactions within each day.
+    const arranged = (txs: Transaction[]) => {
+      if (arrange === 'A–Z') return sortByTitle(txs);
+      // Stable sort: equal amounts keep their latest-first order.
+      if (arrange === 'Amount: high to low') return [...txs].sort((a, b) => b.amount - a.amount);
+      if (arrange === 'Amount: low to high') return [...txs].sort((a, b) => a.amount - b.amount);
+      return txs;
+    };
+    return [...map.entries()].map(([date, txs]) => [date, arranged(txs)] as const);
+  }, [filtered, arrange]);
 
   const summary = totals(filtered);
   const activeFilterCount = (category ? 1 : 0) + (account ? 1 : 0);
@@ -84,11 +104,15 @@ export function TransactionsScreen({
 
       <ChipSelector options={[...TYPE_FILTERS]} selected={typeFilter} onSelect={(v) => v && setTypeFilter(v)} />
 
-      <View style={ui.spaceBetween}>
+      {/* Wraps on narrow phones so the three buttons never get squeezed. */}
+      <View style={[ui.spaceBetween, { flexWrap: 'wrap', gap: 8 }]}>
         {allTime ? <Text style={styles.allTimeLabel}>All time</Text> : <MonthStepper month={month} onChange={setMonth} salaryAtMonthEnd={salaryAtMonthEnd} />}
         <View style={[ui.row, { gap: 8 }]}>
           <Pressable accessibilityRole="button" onPress={() => setAllTime((v) => !v)} style={styles.toggle}>
             <Text style={styles.toggleText}>{allTime ? 'By month' : 'All time'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setShowArrange((v) => !v)} style={styles.toggle}>
+            <Text style={styles.toggleText}>{arrange === 'Latest first' ? 'Arrange by' : `Arrange: ${ARRANGE_SHORT[arrange]}`}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => setShowFilters((v) => !v)} style={styles.toggle}>
             <Text style={styles.toggleText}>
@@ -97,6 +121,17 @@ export function TransactionsScreen({
           </Pressable>
         </View>
       </View>
+
+      {showArrange && (
+        <Card>
+          <Text style={styles.filterLabel}>Arrange each day's transactions</Text>
+          <ChipSelector
+            options={[...ARRANGE_OPTIONS]}
+            selected={arrange}
+            onSelect={(v) => v && setArrange(v as Arrange)}
+          />
+        </Card>
+      )}
 
       {showFilters && (
         <Card>

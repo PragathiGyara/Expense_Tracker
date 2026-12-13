@@ -106,3 +106,22 @@ export function lastDetailsByItem(transactions: Transaction[]) {
   }
   return map;
 }
+
+/** The name a transaction is shown under, e.g. its item, "Sent to Mom", or its category. */
+export function transactionTitle(tx: Transaction) {
+  const person = tx.payee || 'someone';
+  if (tx.type === 'sent') return `Sent to ${person}`;
+  if (tx.type === 'received') return `Received from ${person}`;
+  return (
+    tx.itemPurpose ||
+    tx.subcategory ||
+    tx.category ||
+    (tx.type === 'transfer' ? 'Transfer' : tx.type === 'income' ? 'Income' : 'Expense')
+  );
+}
+
+/** A–Z by shown name, ignoring case ("apple" before "Banana", "Item 2" before "Item 10"). */
+export const sortByTitle = (transactions: Transaction[]) =>
+  [...transactions].sort((a, b) =>
+    transactionTitle(a).localeCompare(transactionTitle(b), undefined, { sensitivity: 'base', numeric: true }),
+  );

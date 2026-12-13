@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { amountColor, colors } from '../theme';
 import { Transaction } from '../types';
+import { transactionTitle } from '../utils/finance';
 import { formatMoney } from '../utils/money';
 
 const ICONS = {
@@ -26,16 +27,7 @@ export function TransactionRow({
   onOptions?: () => void;
   optionsOpen?: boolean;
 }) {
-  const person = tx.payee || 'someone';
-  const title =
-    tx.type === 'sent'
-      ? `Sent to ${person}`
-      : tx.type === 'received'
-        ? `Received from ${person}`
-        : tx.itemPurpose ||
-    tx.subcategory ||
-    tx.category ||
-    (tx.type === 'transfer' ? 'Transfer' : tx.type === 'income' ? 'Income' : 'Expense');
+  const title = transactionTitle(tx);
 
   const details =
     tx.type === 'transfer'
