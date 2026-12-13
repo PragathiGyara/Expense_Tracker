@@ -1897,3 +1897,21 @@ button.pie-legend-row:hover {
   margin-top: 2px;
   color: var(--text-muted);
 }
+
+/* "+ Add" on each day in History: opens the Add form on that date. */
+.day-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px dashed var(--primary);
+  border-radius: 14px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.day-add:hover {
+  background: var(--primary-soft);
+}

@@ -16,6 +16,8 @@ type Props = {
   editing: Transaction | null;
   /** Called after an edit is saved, deleted or cancelled. */
   onDoneEditing: () => void;
+  /** Sets the date when it changes (e.g. "Add" on a day in History); `at` tells repeat picks apart. */
+  startDate?: { date: string; at: number } | null;
 };
 
 const TYPES: { value: TransactionType; label: string }[] = [
@@ -38,7 +40,7 @@ const payeeGroup = (type: TransactionType) => (isPeopleType(type) ? 'people' : t
 const keepIfPresent = (value: string | null, options: string[]) =>
   value !== null && options.includes(value) ? value : null;
 
-export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
+export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Props) {
   const { data, actions } = useData();
   const { settings, accounts } = data;
   const { categories, paymentModes, paymentApps, items, payees, people, incomeSources } = settings;
@@ -147,6 +149,14 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
     setSubcategory((s) => keepIfPresent(s, subcategoryOptions));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category, settings]);
+
+  useEffect(() => {
+    if (!startDate) return;
+    setDate(fromISODate(startDate.date));
+    setError(null);
+    setSavedMessage(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startDate?.at]);
 
   const clearMessages = () => {
     setError(null);

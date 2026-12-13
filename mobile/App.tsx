@@ -33,6 +33,14 @@ export default function App() {
 function Main() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [editing, setEditing] = useState<{ tx: Transaction; returnTo: Tab } | null>(null);
+  // A date to put in the Add form, picked from a day in History. `at` makes picking the same day again apply.
+  const [addOn, setAddOn] = useState<{ date: string; at: number } | null>(null);
+
+  const addForDate = (date: string) => {
+    setEditing(null);
+    setAddOn({ date, at: Date.now() });
+    setTab('add');
+  };
 
   const startEditing = (tx: Transaction) => {
     setEditing({ tx, returnTo: tab });
@@ -56,14 +64,14 @@ function Main() {
         {tab === 'dashboard' && (
           <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />
         )}
-        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} />}
+        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} onAddForDate={addForDate} />}
         {tab === 'analysis' && <AnalysisScreen />}
         {tab === 'manage' && <FinancialManagementScreen />}
         {tab === 'settings' && <SettingsScreen />}
 
         {/* The new-transaction form stays mounted (just hidden) so half-typed input survives tab switches. */}
         <View style={[styles.fill, (tab !== 'add' || editing) && styles.hidden]}>
-          <AddTransactionScreen editing={null} onDoneEditing={finishEditing} />
+          <AddTransactionScreen editing={null} onDoneEditing={finishEditing} startDate={addOn} />
         </View>
         {tab === 'add' && editing && (
           <AddTransactionScreen key={editing.tx.id} editing={editing.tx} onDoneEditing={finishEditing} />

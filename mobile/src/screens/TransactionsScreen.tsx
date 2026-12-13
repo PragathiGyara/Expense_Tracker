@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChipSelector } from '../components/ChipSelector';
@@ -13,7 +14,14 @@ import { formatMoney } from '../utils/money';
 
 const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer', 'People'] as const;
 
-export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => void }) {
+export function TransactionsScreen({
+  onEdit,
+  onAddForDate,
+}: {
+  onEdit: (tx: Transaction) => void;
+  /** Opens the Add form with this date (YYYY-MM-DD). */
+  onAddForDate: (date: string) => void;
+}) {
   const { data, actions } = useData();
   const { transactions, settings, accounts } = data;
   const symbol = settings.preferences.currencySymbol;
@@ -137,7 +145,19 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
               <Card key={date}>
                 <View style={[ui.spaceBetween, styles.dayHeader]}>
                   <Text style={styles.dayTitle}>{formatRelativeDate(date)}</Text>
-                  {dayExpense > 0 && <Text style={ui.muted}>Spent {formatMoney(dayExpense, symbol)}</Text>}
+                  <View style={styles.dayRight}>
+                    {dayExpense > 0 && <Text style={ui.muted}>Spent {formatMoney(dayExpense, symbol)}</Text>}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add a transaction on ${formatRelativeDate(date)}`}
+                      onPress={() => onAddForDate(date)}
+                      hitSlop={6}
+                      style={styles.dayAdd}
+                    >
+                      <Ionicons name="add" size={16} color={colors.primary} />
+                      <Text style={styles.dayAddText}>Add</Text>
+                    </Pressable>
+                  </View>
                 </View>
                 {txs.map((tx) => {
                   const open = openRowId === tx.id;
@@ -221,6 +241,19 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   dayHeader: { marginBottom: 2 },
+  dayRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dayAdd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 30,
+    paddingLeft: 8,
+    paddingRight: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    borderRadius: 15,
+  },
+  dayAddText: { fontSize: 13, fontWeight: '600', color: colors.primary },
   dayTitle: { fontSize: 14, fontWeight: '700', color: colors.label },
   hint: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 8, paddingBottom: 10 },

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, ShoppingBag } from 'lucide-react';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { ChipSelector } from '../components/ChipSelector';
 import { PeopleLine } from '../components/PeopleLine';
@@ -14,8 +14,11 @@ const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer', 'People'] as const
 
 export function TransactionsScreen({
   onEdit,
+  onAddForDate,
   focus,
 }: {
+  /** Opens the Add form with this date (YYYY-MM-DD). */
+  onAddForDate: (date: string) => void;
   onEdit: (tx: Transaction) => void;
   /** Transactions to scroll to and highlight, in the month they were picked from. */
   focus?: { ids: string[]; month: Date } | null;
@@ -220,7 +223,19 @@ export function TransactionsScreen({
               <Card key={date}>
                 <div className="space-between day-header">
                   <span className="day-title">{formatRelativeDate(date)}</span>
-                  {dayExpense > 0 && <span className="muted">Spent {formatMoney(dayExpense, symbol)}</span>}
+                  <span className="row gap-8">
+                    {dayExpense > 0 && <span className="muted">Spent {formatMoney(dayExpense, symbol)}</span>}
+                    <button
+                      type="button"
+                      className="day-add"
+                      onClick={() => onAddForDate(date)}
+                      aria-label={`Add a transaction on ${formatRelativeDate(date)}`}
+                      title={`Add a transaction on ${formatRelativeDate(date)}`}
+                    >
+                      <Plus size={15} />
+                      Add
+                    </button>
+                  </span>
                 </div>
                 {orderEntries(txs).map((entry) =>
                   entry.kind === 'single' ? (

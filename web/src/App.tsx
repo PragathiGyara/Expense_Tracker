@@ -50,6 +50,8 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [editing, setEditing] = useState<{ tx: Transaction; returnTo: Tab } | null>(null);
   // Transactions to show in History, chosen from Analysis. Kept until another tab is picked from the menu.
   const [focus, setFocus] = useState<{ ids: string[]; month: Date } | null>(null);
+  // A date to put in the Add form, picked from a day in History. `at` makes picking the same day again apply.
+  const [addOn, setAddOn] = useState<{ date: string; at: number } | null>(null);
 
   // Each screen starts at the top, like a separate page; History scrolls to `focus` itself.
   useEffect(() => {
@@ -63,6 +65,12 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   const startEditing = (tx: Transaction) => {
     setEditing({ tx, returnTo: tab });
+    setTab('add');
+  };
+
+  const addForDate = (date: string) => {
+    setEditing(null);
+    setAddOn({ date, at: Date.now() });
     setTab('add');
   };
 
@@ -84,14 +92,14 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
       <main className="main">
         {tab === 'dashboard' && <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />}
         {tab === 'invoice' && <InvoiceScreen onAddManually={() => setTab('add')} />}
-        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} focus={focus} />}
+        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} onAddForDate={addForDate} focus={focus} />}
         {tab === 'analysis' && <AnalysisScreen onShowTransactions={showInHistory} />}
         {tab === 'manage' && <FinancialManagementScreen />}
         {tab === 'settings' && <SettingsScreen userId={user.userId} onLogout={onLogout} />}
 
         {/* The new-transaction form stays mounted (just hidden) so half-typed input survives tab switches. */}
         <div className={tab !== 'add' || editing ? 'hidden' : undefined}>
-          <AddTransactionScreen editing={null} onDoneEditing={finishEditing} />
+          <AddTransactionScreen editing={null} onDoneEditing={finishEditing} startDate={addOn} />
         </div>
         {tab === 'add' && editing && (
           <AddTransactionScreen key={editing.tx.id} editing={editing.tx} onDoneEditing={finishEditing} />
