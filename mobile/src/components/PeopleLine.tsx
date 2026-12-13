@@ -18,7 +18,7 @@ export function PeopleLine({
     <View style={styles.row}>
       <Ionicons name="people-outline" size={15} color={amountColor.sent} style={styles.icon} />
       <Text style={styles.text}>
-        Family & friends: {parts.join(' · ')} <Text style={styles.muted}>(not counted in income or expenses)</Text>
+        Family & friends: {parts.join(' · ')} <Text style={styles.muted}>(not in income or expenses, but included in Net)</Text>
       </Text>
     </View>
   );

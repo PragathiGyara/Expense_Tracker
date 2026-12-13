@@ -287,7 +287,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
             </View>
             <Text style={styles.peopleHint}>
               Money {isSent ? 'given to' : 'received from'} family or friends. It changes your account balance but
-              isn't counted as {isSent ? 'an expense' : 'income'}.
+              isn't counted as {isSent ? 'an expense' : 'income'}. It does count in Net.
             </Text>
           </>
         )}

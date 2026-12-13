@@ -23,7 +23,10 @@ export function accountBalance(account: Account, transactions: Transaction[]) {
 export const inMonth = (transactions: Transaction[], month: string, salaryAtMonthEnd: boolean) =>
   transactions.filter((tx) => periodKey(tx.date, salaryAtMonthEnd) === month);
 
-/** Income and spending. Money sent to / received from people is kept apart and left out of `net`. */
+/**
+ * Income and spending. Money sent to / received from people is kept out of `income` and `expense`,
+ * but `net` includes it: it is what actually came in minus what went out.
+ */
 export function totals(transactions: Transaction[]) {
   let income = 0;
   let expense = 0;
@@ -35,7 +38,7 @@ export function totals(transactions: Transaction[]) {
     if (tx.type === 'sent') sent += tx.amount;
     if (tx.type === 'received') received += tx.amount;
   }
-  return { income, expense, net: income - expense, sent, received };
+  return { income, expense, net: income - expense - sent + received, sent, received };
 }
 
 /** Sums expense amounts by a field, largest first. Missing values group as "Uncategorised". */

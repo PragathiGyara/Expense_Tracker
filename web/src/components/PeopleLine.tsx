@@ -17,7 +17,7 @@ export function PeopleLine({
       <Users size={15} />
       <span>
         Family &amp; friends: {parts.join(' · ')}{' '}
-        <span className="muted">(not counted in income or expenses)</span>
+        <span className="muted">(not in income or expenses, but included in Net)</span>
       </span>
     </p>
   );
