@@ -1,5 +1,5 @@
 /** Slice colours, in this fixed order (colour-blind safe for neighbouring slices). */
-const SLICE_COLORS = [
+export const SLICE_COLORS = [
   'var(--series-1)',
   'var(--series-2)',
   'var(--series-3)',

@@ -10,6 +10,9 @@ import { formatMoney } from '../utils/money';
 const TREND_MONTHS = 6;
 const CHART_HEIGHT = 140;
 
+/** "3 payees", "1 method": shown next to a collapsed card's title. */
+const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export function AnalysisScreen() {
   const { data } = useData();
   const { transactions, settings } = data;
@@ -61,7 +64,10 @@ export function AnalysisScreen() {
         </View>
       </Card>
 
-      <Card title="Spending by category" description="Tap a category to see its subcategories.">
+      <Card
+        collapsible
+        summary={money(monthTotals.expense)}
+        title="Spending by category" description="Tap a category to see its subcategories.">
         {byCategory.length === 0 ? (
           <EmptyState text="No expenses in this month." />
         ) : (
@@ -108,7 +114,10 @@ export function AnalysisScreen() {
         )}
       </Card>
 
-      <Card title="Income vs expenses" description="Last 6 months. Tap a month for its numbers.">
+      <Card
+        collapsible
+        summary="Last 6 months"
+        title="Income vs expenses" description="Last 6 months. Tap a month for its numbers.">
         <View style={styles.legend}>
           <LegendItem color={chart.series1} label="Income" />
           <LegendItem color={chart.series2} label="Expenses" />
@@ -158,7 +167,7 @@ export function AnalysisScreen() {
         </View>
       </Card>
 
-      <Card title="By payment method">
+      <Card collapsible summary={countOf(byMode.length, 'method')} title="By payment method">
         {byMode.length === 0 ? (
           <EmptyState text="No expenses in this month." />
         ) : (
@@ -174,7 +183,7 @@ export function AnalysisScreen() {
         )}
       </Card>
 
-      <Card title="Top payees">
+      <Card collapsible summary={countOf(byPayee.length, 'payee')} title="Top payees">
         {byPayee.length === 0 ? (
           <EmptyState text="No payees recorded in this month." />
         ) : (

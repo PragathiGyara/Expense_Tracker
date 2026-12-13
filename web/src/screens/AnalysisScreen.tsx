@@ -1,14 +1,32 @@
 import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { OTHER, PieChart, toSlices } from '../components/PieChart';
+import { DailySpendChart, DaySpend } from '../components/DailySpendChart';
+import { OTHER, PieChart, SLICE_COLORS, toSlices } from '../components/PieChart';
 import { Card, EmptyState, MonthStepper, Screen } from '../components/ui';
 import { useData } from '../data/DataContext';
-import { addMonths, currentPeriod, MONTHS, monthKey } from '../utils/date';
+import { Transaction } from '../types';
+import {
+  addDays,
+  addMonths,
+  currentPeriod,
+  fromISODate,
+  MONTHS,
+  monthKey,
+  periodKey,
+  periodRange,
+  toISODate,
+  today,
+} from '../utils/date';
 import { expenseBreakdown, inMonth, totals } from '../utils/finance';
 import { formatMoney } from '../utils/money';
 
 const TREND_MONTHS = 6;
+/** Days shown at once in "Spending per day". */
+const WINDOW_DAYS = 14;
 const NO_SUBCATEGORY = 'No subcategory';
+
+/** "3 payees", "1 method": shown next to a collapsed card's title. */
+const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (ids: string[], month: Date) => void }) {
   const { data } = useData();
@@ -33,6 +51,90 @@ export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (id
   const monthTotals = totals(monthTx);
   const byCategory = expenseBreakdown(monthTx, (tx) => tx.category);
   const categorySlices = toSlices(byCategory);
+
+  // ----- Spending per day: two weeks at a time, moved a week at a time, across months. -----
+  // Expenses by date, for any window.
+  const expensesByDate = useMemo(() => {
+    const map = new Map<string, Transaction[]>();
+    for (const tx of transactions) if (tx.type === 'expense') map.set(tx.date, [...(map.get(tx.date) ?? []), tx]);
+    return map;
+  }, [transactions]);
+  const earliestExpense = useMemo(
+    () => [...expensesByDate.keys()].reduce<string | null>((min, d) => (min === null || d < min ? d : min), null),
+    [expensesByDate],
+  );
+
+  /** A month's starting window: its weeks 1–2, or the two weeks ending with its latest day with spending. */
+  const firstWindow = (m: Date) => {
+    const { start, end } = periodRange(m, salaryAtMonthEnd);
+    let lastDay = -1;
+    for (let d = start, i = 0; d <= end; d = addDays(d, 1), i++) if (expensesByDate.has(toISODate(d))) lastDay = i;
+    const week = Math.max(Math.floor(lastDay / 7) - 1, 0);
+    return addDays(start, week * 7);
+  };
+  // null: the month's starting window, kept up to date as data loads, until ‹ › is used.
+  const [movedTo, setMovedTo] = useState<Date | null>(null);
+  const windowStart = movedTo ?? firstWindow(month);
+
+  const dailySpend = useMemo((): DaySpend[] => {
+    const todayISO = toISODate(today());
+    const days = Array.from({ length: WINDOW_DAYS }, (_, i) => {
+      const date = addDays(windowStart, i);
+      const iso = toISODate(date);
+      return { iso, date, rows: expenseBreakdown(expensesByDate.get(iso) ?? [], (tx) => tx.category), future: iso > todayISO };
+    });
+    // Colours follow the category: the category chart's colours first, then unused ones for categories only
+    // seen in this window; past the palette they share "Other".
+    const colorOf = new Map(categorySlices.filter((s) => s.name !== OTHER).map((s) => [s.name, s.color]));
+    const spare = SLICE_COLORS.filter((c) => ![...colorOf.values()].includes(c));
+    const windowTotals = expenseBreakdown(
+      days.flatMap((d) => expensesByDate.get(d.iso) ?? []),
+      (tx) => tx.category,
+    );
+    for (const { name } of windowTotals) if (!colorOf.has(name) && spare.length) colorOf.set(name, spare.shift()!);
+    return days.map(({ iso, date, rows, future }) => {
+      let other = 0;
+      const segments = rows.flatMap((r) => {
+        const color = colorOf.get(r.name);
+        if (color) return [{ name: r.name, amount: r.amount, color }];
+        other += r.amount;
+        return [];
+      });
+      if (other > 0) segments.push({ name: OTHER, amount: other, color: 'var(--series-other)' });
+      segments.sort((a, b) => a.amount - b.amount);
+      return { date: iso, day: date.getDate(), segments, total: rows.reduce((sum, r) => sum + r.amount, 0), future };
+    });
+    // categorySlices is derived from monthTx.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toISODate(windowStart), expensesByDate, monthTx]);
+  // The legend: every category in these two weeks, in the order of the category chart.
+  const dailyLegend = (() => {
+    const seen = new Map<string, string>();
+    for (const d of dailySpend) for (const s of d.segments) seen.set(s.name, s.color);
+    const order = categorySlices.map((s) => s.name);
+    return [...seen.entries()]
+      .map(([name, color]) => ({ name, color }))
+      .sort((a, b) => {
+        const rank = (n: string) => (n === OTHER ? 1e9 : order.includes(n) ? order.indexOf(n) : order.length);
+        return rank(a.name) - rank(b.name);
+      });
+  })();
+
+  /** Moves the window a week. Once it lies wholly in another month, Analysis switches to that month. */
+  const moveWindow = (weeks: number) => {
+    const next = addDays(windowStart, weeks * 7);
+    setMovedTo(next);
+    const first = periodKey(toISODate(next), salaryAtMonthEnd);
+    const last = periodKey(toISODate(addDays(next, WINDOW_DAYS - 1)), salaryAtMonthEnd);
+    if (first === last && first !== monthKey(month)) {
+      setMonth(fromISODate(`${first}-01`));
+      selectCategory(null);
+      setSelectedTrend(null);
+    }
+  };
+  const canGoEarlier = earliestExpense !== null && toISODate(windowStart) > earliestExpense;
+  const canGoLater = toISODate(addDays(windowStart, 7)) <= toISODate(today());
+  const spendDays = new Set(monthTx.filter((tx) => tx.type === 'expense').map((tx) => tx.date)).size;
 
   // The selected category's expenses, split by subcategory.
   const categoryTx = category
@@ -77,6 +179,7 @@ export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (id
         salaryAtMonthEnd={salaryAtMonthEnd}
         onChange={(d) => {
           setMonth(d);
+          setMovedTo(null);
           selectCategory(null);
           setSelectedTrend(null);
         }}
@@ -94,6 +197,8 @@ export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (id
       </Card>
 
       <Card
+        collapsible
+        summary={money(monthTotals.expense)}
         title="Spending by category"
         description="Click a category to see its subcategories, then a subcategory to see its items."
       >
@@ -159,7 +264,26 @@ export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (id
         )}
       </Card>
 
-      <Card title="Income vs expenses" description="Last 6 months. Click a month for its numbers.">
+      <Card
+        collapsible
+        summary={spendDays ? `${countOf(spendDays, 'day')} with spending` : 'No spending'}
+        title="Spending per day"
+        description="Each bar is a day, split by category, smallest at the bottom. Two weeks at a time: ‹ › move a week, into other months too. Hover over or click a day for its numbers."
+      >
+        <DailySpendChart
+          key={toISODate(windowStart)}
+          days={dailySpend}
+          legend={dailyLegend}
+          format={(n) => money(n)}
+          onEarlier={canGoEarlier ? () => moveWindow(-1) : undefined}
+          onLater={canGoLater ? () => moveWindow(1) : undefined}
+        />
+      </Card>
+
+      <Card
+        collapsible
+        summary="Last 6 months"
+        title="Income vs expenses" description="Last 6 months. Click a month for its numbers.">
         <div className="legend">
           <LegendItem color="var(--series-1)" label="Income" />
           <LegendItem color="var(--series-2)" label="Expenses" />
@@ -212,7 +336,7 @@ export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (id
         </div>
       </Card>
 
-      <Card title="By payment method">
+      <Card collapsible summary={countOf(byMode.length, 'method')} title="By payment method">
         {byMode.length === 0 ? (
           <EmptyState text="No expenses in this month." />
         ) : (
@@ -228,7 +352,7 @@ export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (id
         )}
       </Card>
 
-      <Card title="Top payees">
+      <Card collapsible summary={countOf(byPayee.length, 'payee')} title="Top payees">
         {byPayee.length === 0 ? (
           <EmptyState text="No payees recorded in this month." />
         ) : (

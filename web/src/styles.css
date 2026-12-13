@@ -1953,3 +1953,95 @@ button.pie-legend-row:hover {
   gap: 6px;
   margin: 4px 0 10px;
 }
+
+/* ---------- Spending per day (stacked columns) ---------- */
+
+.daily-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.daily-nav .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.legend.wrap {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.daily-plot {
+  position: relative;
+  padding-top: 18px;
+}
+
+.daily-max {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 11px;
+}
+
+.daily-columns {
+  display: flex;
+  align-items: flex-end;
+  /* Hairline at the top of the plot marks the highest day's total. */
+  border-top: 1px solid var(--track);
+}
+
+.daily-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  border-radius: 4px;
+}
+
+.daily-column:hover:not(:disabled),
+.daily-column:focus-visible {
+  background: var(--background);
+}
+
+.daily-column[aria-pressed='true'] {
+  background: var(--track);
+}
+
+.daily-column:disabled {
+  cursor: default;
+}
+
+.daily-stack {
+  display: flex;
+  /* First segment (the smallest) at the bottom. */
+  flex-direction: column-reverse;
+  gap: 2px;
+  align-self: stretch;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.daily-segment {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 16px;
+}
+
+.daily-segment.top {
+  border-radius: 4px 4px 0 0;
+}
+
+.daily-label {
+  height: 18px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.daily-column[aria-pressed='true'] .daily-label {
+  font-weight: 700;
+  color: var(--text);
+}
