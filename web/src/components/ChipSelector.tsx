@@ -1,5 +1,5 @@
-import { Check, Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, GripVertical, Plus, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 type Props = {
   options: string[];
@@ -20,6 +20,18 @@ type Props = {
   validate?: (name: string) => string | null;
   /** Accessible name for the group of chips. */
   label?: string;
+  /**
+   * When given, shows a "Reorder" chip: the chips can then be dragged or moved with arrows, and
+   * "Done" calls this with the new order. Return an error message (or null) once saved.
+   */
+  onReorder?: (options: string[]) => Promise<string | null> | void;
+};
+
+const move = <T,>(list: T[], from: number, to: number) => {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
 };
 
 export function ChipSelector({
@@ -33,8 +45,26 @@ export function ChipSelector({
   existing,
   validate,
   label,
+  onReorder,
 }: Props) {
   const [adding, setAdding] = useState(false);
+  // Reordering: the order being arranged, and the saved order shown until the new list arrives.
+  const [arranging, setArranging] = useState<string[] | null>(null);
+  const [savedOrder, setSavedOrder] = useState<string[] | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const optionsKey = options.join('\u0000');
+  useEffect(() => setSavedOrder(null), [optionsKey]);
+  const shown = savedOrder ?? options;
+
+  const finishArranging = async () => {
+    const order = arranging;
+    setArranging(null);
+    setDragIndex(null);
+    if (!order || order.join('\u0000') === shown.join('\u0000')) return;
+    setSavedOrder(order);
+    const failed = await onReorder?.(order);
+    if (failed) setSavedOrder(null);
+  };
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -66,11 +96,78 @@ export function ChipSelector({
     return <p className="empty">{emptyText ?? 'No options yet.'}</p>;
   }
 
+  if (arranging) {
+    return (
+      <div className="chips">
+        <div className="chip-row" role="list" aria-label={label ? `Reorder ${label}` : 'Reorder options'}>
+          {arranging.map((option, i) => (
+            <span
+              key={option}
+              role="listitem"
+              className={`chip arrange${dragIndex === i ? ' dragging' : ''}`}
+              draggable
+              onDragStart={(e) => {
+                setDragIndex(i);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', option);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragIndex === null || dragIndex === i) return;
+                setArranging(move(arranging, dragIndex, i));
+                setDragIndex(i);
+              }}
+              onDrop={(e) => e.preventDefault()}
+              onDragEnd={() => setDragIndex(null)}
+            >
+              <button
+                type="button"
+                className="arrange-btn"
+                aria-label={`Move ${option} earlier`}
+                disabled={i === 0}
+                onClick={() => setArranging(move(arranging, i, i - 1))}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <GripVertical size={14} className="grip" aria-hidden />
+              {option}
+              <button
+                type="button"
+                className="arrange-btn"
+                aria-label={`Move ${option} later`}
+                disabled={i === arranging.length - 1}
+                onClick={() => setArranging(move(arranging, i, i + 1))}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="arrange-bar">
+          <span className="muted">Drag the chips, or use the arrows.</span>
+          <button type="button" className="btn-secondary sm" onClick={() => void finishArranging()}>
+            Done
+          </button>
+          <button
+            type="button"
+            className="btn-outline sm"
+            onClick={() => {
+              setArranging(null);
+              setDragIndex(null);
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="chips">
       {options.length === 0 && emptyText && <p className="empty">{emptyText}</p>}
       <div className="chip-row" role="group" aria-label={label}>
-        {options.map((option) => {
+        {shown.map((option) => {
           const isSelected = option === selected;
           return (
             <button
@@ -88,6 +185,19 @@ export function ChipSelector({
           <button type="button" className="chip add" aria-label="Add new option" onClick={() => setAdding(true)}>
             <Plus size={18} />
             Add
+          </button>
+        )}
+        {onReorder && !adding && shown.length > 1 && (
+          <button
+            type="button"
+            className="chip add"
+            onClick={() => {
+              closeAdd();
+              setArranging(shown);
+            }}
+          >
+            <ArrowLeftRight size={16} style={{ marginRight: 4 }} />
+            Reorder
           </button>
         )}
       </div>

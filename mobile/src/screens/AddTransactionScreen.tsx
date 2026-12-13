@@ -331,6 +331,11 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               }
               addPlaceholder={`New ${type} category`}
               validate={categoryNameTaken}
+              onReorder={(names) => {
+                // Fill this kind's places in the list with the new order; the other kind stays put.
+                const queue = names.map((n) => categories.find((c) => c.name === n && c.kind === type)!);
+                updateSettings({ categories: categories.map((c) => (c.kind === type ? queue.shift() ?? c : c)) });
+              }}
             />
           </Field>
         )}

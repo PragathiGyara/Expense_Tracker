@@ -329,6 +329,7 @@ export function AddTransactionScreen({ editing, onDoneEditing }: Props) {
               onAdd={(name) => void actions.addCategory(name, type as 'expense' | 'income')}
               addPlaceholder={`New ${type} category`}
               validate={categoryNameTaken}
+              onReorder={(names) => actions.reorderCategories(type as 'expense' | 'income', names)}
             />
           </Field>
         )}

@@ -19,6 +19,7 @@ from ..schemas import (
     AccountOut,
     AccountUpdate,
     CategoryIn,
+    CategoryOrder,
     CategoryOut,
     NamedOut,
     NameIn,
@@ -81,13 +82,32 @@ def _rename(db: Session, model, obj_id: int, body: NameIn, user_id: int, label: 
 
 @router.get("/categories", response_model=list[CategoryOut])
 def list_categories(db: Session = Depends(get_db), user_id: int = Depends(current_user_id)):
-    return _list(db, Category, user_id)
+    """In the user's chosen order."""
+    query = select(Category).where(Category.user_id == user_id).order_by(Category.position, Category.id)
+    return db.scalars(query).all()
 
 
 @router.post("/categories", response_model=CategoryOut, status_code=status.HTTP_201_CREATED)
 def create_category(body: CategoryIn, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)):
+    """New categories go at the end."""
     _ensure_unique(db, Category, user_id, body.name, "Category")
-    return _save(db, Category(user_id=user_id, name=body.name, kind=body.kind))
+    last = db.scalar(select(func.max(Category.position)).where(Category.user_id == user_id))
+    return _save(db, Category(user_id=user_id, name=body.name, kind=body.kind, position=(last or 0) + 1))
+
+
+@router.put("/categories/order", response_model=list[CategoryOut])
+def reorder_categories(body: CategoryOrder, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)):
+    """Sets the order. `ids` must list each of the user's categories exactly once."""
+    categories = {c.id: c for c in db.scalars(select(Category).where(Category.user_id == user_id))}
+    if sorted(body.ids) != sorted(categories):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "The categories have changed since the list was loaded. Refresh and try again.",
+        )
+    for position, category_id in enumerate(body.ids):
+        categories[category_id].position = position
+    db.commit()
+    return list_categories(db, user_id)
 
 
 @router.patch("/categories/{category_id}", response_model=CategoryOut)

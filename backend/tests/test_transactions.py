@@ -212,3 +212,23 @@ def test_list_newest_first_with_filters(client, lookup):
     assert dates == ["2026-12-01"]
     assert client.get("/transactions", params={"type": "income"}).json() == []
     assert client.get("/transactions/9999").status_code == 404
+
+
+# ---------- Category order ----------
+
+
+def test_reorder_categories(client):
+    before = [c["id"] for c in client.get("/categories").json()]
+    new = client.post("/categories", json={"name": "Pets", "kind": "expense"}).json()["id"]
+    assert [c["id"] for c in client.get("/categories").json()] == before + [new]
+
+    wanted = [new] + before[::-1]
+    res = client.put("/categories/order", json={"ids": wanted})
+    assert res.status_code == 200, res.text
+    assert [c["id"] for c in res.json()] == wanted
+    assert [c["id"] for c in client.get("/categories").json()] == wanted
+
+    # Must list every category exactly once.
+    assert client.put("/categories/order", json={"ids": wanted[1:]}).status_code == 422
+    assert client.put("/categories/order", json={"ids": wanted + [wanted[0]]}).status_code == 422
+    assert client.put("/categories/order", json={"ids": wanted[:-1] + [99999]}).status_code == 422

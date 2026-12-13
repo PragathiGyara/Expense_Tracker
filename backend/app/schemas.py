@@ -76,6 +76,12 @@ class CategoryIn(CamelModel):
     kind: Literal["expense", "income"]
 
 
+class CategoryOrder(CamelModel):
+    """Every one of the user's category ids, in the order to show them."""
+
+    ids: list[int]
+
+
 class CategoryOut(NamedOut):
     kind: Literal["expense", "income"]
     subcategories: list[SubcategoryOut]

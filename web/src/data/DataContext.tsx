@@ -38,6 +38,8 @@ type Actions = {
   addCategory: (name: string, kind: 'expense' | 'income') => Result;
   renameCategory: (oldName: string, newName: string) => Result;
   removeCategory: (name: string) => Result;
+  /** Puts the categories of one kind in this order (names); the other kind keeps its order. */
+  reorderCategories: (kind: 'expense' | 'income', names: string[]) => Result;
   addSubcategory: (category: string, name: string) => Result;
   renameSubcategory: (category: string, oldName: string, newName: string) => Result;
   removeSubcategory: (category: string, name: string) => Result;
@@ -289,6 +291,14 @@ export function DataProvider({
         }
         return error;
       },
+      reorderCategories: (kind, names) =>
+        run(() => {
+          // The backend takes every category id; fill this kind's slots in the new order.
+          const all = r().categories;
+          const queue = names.map((n) => category(n).id);
+          const ids = all.map((c) => (c.kind === kind ? queue.shift() ?? c.id : c.id));
+          return api('PUT', '/categories/order', { ids });
+        }),
       removeCategory: async (name) => {
         const error = await run(() => api('DELETE', `/categories/${category(name).id}`));
         if (!error) updateLocal((l) => ({ budgets: l.budgets.filter((b) => b.category !== name) }));

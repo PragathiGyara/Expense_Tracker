@@ -47,6 +47,7 @@ ADDED_COLUMNS = [
     ("invoices", "reading_json", "TEXT NOT NULL DEFAULT ''"),
     ("invoices", "added_count", "INTEGER NOT NULL DEFAULT 0"),  # no longer used; counted from transactions
     ("transactions", "invoice_id", "INTEGER REFERENCES invoices(id) ON DELETE SET NULL"),
+    ("categories", "position", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

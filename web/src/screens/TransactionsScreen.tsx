@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react';
-import { ReactNode, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { ChipSelector } from '../components/ChipSelector';
 import { PeopleLine } from '../components/PeopleLine';
 import { TransactionRow } from '../components/TransactionRow';
@@ -12,7 +12,14 @@ import { formatMoney } from '../utils/money';
 
 const TYPE_FILTERS = ['All', 'Expense', 'Income', 'Transfer', 'People'] as const;
 
-export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => void }) {
+export function TransactionsScreen({
+  onEdit,
+  focus,
+}: {
+  onEdit: (tx: Transaction) => void;
+  /** Transactions to scroll to and highlight, in the month they were picked from. */
+  focus?: { ids: string[]; month: Date } | null;
+}) {
   const { data, actions } = useData();
   const { transactions, settings, accounts } = data;
   const symbol = settings.preferences.currencySymbol;
@@ -21,13 +28,29 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('All');
   const [allTime, setAllTime] = useState(false);
-  const [month, setMonth] = useState(() => currentPeriod(salaryAtMonthEnd));
+  const [month, setMonth] = useState(() => focus?.month ?? currentPeriod(salaryAtMonthEnd));
   const [category, setCategory] = useState<string | null>(null);
   const [account, setAccount] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [openOrders, setOpenOrders] = useState<Set<number>>(() => new Set());
+  // Orders holding a focused transaction start open, so it can be seen.
+  const [openOrders, setOpenOrders] = useState<Set<number>>(
+    () =>
+      new Set(
+        transactions
+          .filter((tx) => focus?.ids.includes(tx.id) && tx.invoiceId !== null)
+          .map((tx) => tx.invoiceId as number),
+      ),
+  );
+  const focusIds = useMemo(() => new Set(focus?.ids), [focus]);
+
+  // Bring the first focused transaction into view.
+  useEffect(() => {
+    if (!focus?.ids.length) return;
+    const selector = focus.ids.map((id) => `[data-tx-id="${CSS.escape(id)}"]`).join(',');
+    document.querySelector(selector)?.scrollIntoView({ block: 'center' });
+  }, [focus]);
 
   const toggleOrder = (invoiceId: number) =>
     setOpenOrders((open) => {
@@ -41,7 +64,7 @@ export function TransactionsScreen({ onEdit }: { onEdit: (tx: Transaction) => vo
     const open = openRowId === tx.id;
     const confirming = confirmDeleteId === tx.id;
     return (
-      <div key={tx.id}>
+      <div key={tx.id} data-tx-id={tx.id} className={focusIds.has(tx.id) ? 'tx-focus' : undefined}>
         <TransactionRow
           tx={tx}
           symbol={symbol}

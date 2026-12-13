@@ -1,4 +1,6 @@
+import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { OTHER, PieChart, toSlices } from '../components/PieChart';
 import { Card, EmptyState, MonthStepper, Screen } from '../components/ui';
 import { useData } from '../data/DataContext';
 import { addMonths, currentPeriod, MONTHS, monthKey } from '../utils/date';
@@ -6,8 +8,9 @@ import { expenseBreakdown, inMonth, totals } from '../utils/finance';
 import { formatMoney } from '../utils/money';
 
 const TREND_MONTHS = 6;
+const NO_SUBCATEGORY = 'No subcategory';
 
-export function AnalysisScreen() {
+export function AnalysisScreen({ onShowTransactions }: { onShowTransactions: (ids: string[], month: Date) => void }) {
   const { data } = useData();
   const { transactions, settings } = data;
   const symbol = settings.preferences.currencySymbol;
@@ -15,7 +18,12 @@ export function AnalysisScreen() {
   const money = (n: number, signed?: boolean) => formatMoney(n, symbol, { signed });
 
   const [month, setMonth] = useState(() => currentPeriod(salaryAtMonthEnd));
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [subcategory, setSubcategory] = useState<string | null>(null);
+  const selectCategory = (name: string | null) => {
+    setCategory(name);
+    setSubcategory(null);
+  };
   const [selectedTrend, setSelectedTrend] = useState<string | null>(null);
 
   const monthTx = useMemo(
@@ -24,6 +32,28 @@ export function AnalysisScreen() {
   );
   const monthTotals = totals(monthTx);
   const byCategory = expenseBreakdown(monthTx, (tx) => tx.category);
+  const categorySlices = toSlices(byCategory);
+
+  // The selected category's expenses, split by subcategory.
+  const categoryTx = category
+    ? monthTx.filter((tx) => tx.type === 'expense' && (tx.category?.trim() || 'Uncategorised') === category)
+    : [];
+  const bySub = expenseBreakdown(categoryTx, (tx) => tx.subcategory, NO_SUBCATEGORY);
+  const subSlices = toSlices(bySub);
+
+  // The selected subcategory's expenses, grouped by item.
+  const items = (() => {
+    if (!subcategory) return [];
+    const sums = new Map<string, { amount: number; ids: string[] }>();
+    for (const tx of categoryTx) {
+      if ((tx.subcategory?.trim() || NO_SUBCATEGORY) !== subcategory) continue;
+      const name = tx.itemPurpose?.trim() || 'No description';
+      const row = sums.get(name) ?? { amount: 0, ids: [] };
+      sums.set(name, { amount: row.amount + tx.amount, ids: [...row.ids, tx.id] });
+    }
+    return [...sums.entries()].map(([name, row]) => ({ name, ...row })).sort((a, b) => b.amount - a.amount);
+  })();
+
   const byMode = expenseBreakdown(monthTx, (tx) => tx.app ?? tx.mode, 'Not specified');
   const byPayee = expenseBreakdown(monthTx, (tx) => tx.payee, '').filter((p) => p.name).slice(0, 5);
   const share = (amount: number) => Math.round((amount / monthTotals.expense) * 100);
@@ -47,7 +77,7 @@ export function AnalysisScreen() {
         salaryAtMonthEnd={salaryAtMonthEnd}
         onChange={(d) => {
           setMonth(d);
-          setExpanded(null);
+          selectCategory(null);
           setSelectedTrend(null);
         }}
       />
@@ -63,46 +93,69 @@ export function AnalysisScreen() {
         </div>
       </Card>
 
-      <Card title="Spending by category" description="Click a category to see its subcategories.">
+      <Card
+        title="Spending by category"
+        description="Click a category to see its subcategories, then a subcategory to see its items."
+      >
         {byCategory.length === 0 ? (
           <EmptyState text="No expenses in this month." />
         ) : (
-          byCategory.map((row) => {
-            const isOpen = expanded === row.name;
-            const subs = isOpen
-              ? expenseBreakdown(
-                  monthTx.filter((tx) => (tx.category?.trim() || 'Uncategorised') === row.name),
-                  (tx) => tx.subcategory,
-                  'No subcategory',
-                )
-              : [];
-            return (
-              <div key={row.name}>
-                <BarRow
-                  label={`${row.name} ${isOpen ? '▴' : '▾'}`}
-                  value={row.amount}
-                  max={byCategory[0].amount}
-                  detail={`${money(row.amount)} · ${share(row.amount)}%`}
-                  expanded={isOpen}
-                  onPress={() => setExpanded(isOpen ? null : row.name)}
+          <>
+            <div className="pie-pair">
+              <div className="pie-panel">
+                <span className="nested-title">Categories</span>
+                <PieChart
+                  slices={categorySlices}
+                  label="Spending by category"
+                  centerLabel="Spent"
+                  centerValue={money(monthTotals.expense)}
+                  selected={category}
+                  onSelect={(name) => selectCategory(name === category ? null : name)}
+                  format={(n) => money(n)}
+                  disabled={categorySlices.length < byCategory.length ? [OTHER] : []}
                 />
-                {isOpen && (
-                  <div className="nested">
-                    {subs.map((s) => (
-                      <BarRow
-                        key={s.name}
-                        label={s.name}
-                        value={s.amount}
-                        max={subs[0].amount}
-                        detail={money(s.amount)}
-                        small
-                      />
-                    ))}
-                  </div>
-                )}
               </div>
-            );
-          })
+              {category && (
+                <div className="pie-panel">
+                  <span className="nested-title">{category}</span>
+                  <PieChart
+                    slices={subSlices}
+                    label={`Spending in ${category} by subcategory`}
+                    centerLabel={category}
+                    centerValue={money(categoryTx.reduce((sum, tx) => sum + tx.amount, 0))}
+                    selected={subcategory}
+                    onSelect={(name) => setSubcategory(name === subcategory ? null : name)}
+                    format={(n) => money(n)}
+                    disabled={subSlices.length < bySub.length ? [OTHER] : []}
+                  />
+                </div>
+              )}
+            </div>
+
+            {category && subcategory && (
+              <div className="selected-box">
+                <span className="strong">
+                  {category} › {subcategory}
+                </span>
+                <span className="muted">Click an item to see it in History.</span>
+                {items.map((item) => (
+                  <button
+                    key={item.name}
+                    type="button"
+                    className="item-row"
+                    onClick={() => onShowTransactions(item.ids, month)}
+                  >
+                    <span className="body truncate">
+                      {item.name}
+                      {item.ids.length > 1 && <span className="muted"> × {item.ids.length}</span>}
+                    </span>
+                    <span className="strong">{money(item.amount)}</span>
+                    <ChevronRight size={16} className="item-row-chevron" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </Card>
 
@@ -193,28 +246,12 @@ export function AnalysisScreen() {
   );
 }
 
-function BarRow({
-  label,
-  value,
-  max,
-  detail,
-  small,
-  expanded,
-  onPress,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  detail: string;
-  small?: boolean;
-  expanded?: boolean;
-  onPress?: () => void;
-}) {
-  const content = (
-    <>
+function BarRow({ label, value, max, detail }: { label: string; value: number; max: number; detail: string }) {
+  return (
+    <div className="bar-row">
       <span className="space-between gap-8" style={{ width: '100%' }}>
-        <span className={`${small ? 'muted' : 'body'} truncate`}>{label}</span>
-        <span className={small ? 'muted' : 'bar-detail'}>{detail}</span>
+        <span className="body truncate">{label}</span>
+        <span className="bar-detail">{detail}</span>
       </span>
       <span className="progress" style={{ display: 'block', width: '100%' }}>
         <span
@@ -224,18 +261,10 @@ function BarRow({
             borderRadius: 4,
             width: `${max > 0 ? (value / max) * 100 : 0}%`,
             background: 'var(--series-1)',
-            opacity: small ? 0.7 : 1,
           }}
         />
       </span>
-    </>
-  );
-  return onPress ? (
-    <button type="button" className="bar-row" aria-expanded={expanded} onClick={onPress}>
-      {content}
-    </button>
-  ) : (
-    <div className="bar-row">{content}</div>
+    </div>
   );
 }
 

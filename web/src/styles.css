@@ -17,6 +17,12 @@
   /* Chart series colours. Text never uses these. */
   --series-1: #257de0;
   --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-other: #9ca3af;
 
   --sidebar-width: 232px;
   --tabbar-height: 64px;
@@ -1330,8 +1336,136 @@ button.edit-name:hover .edit-name-text {
   text-align: left;
 }
 
-button.bar-row:hover .body {
+/* A subcategory's items in Analysis: each opens its transactions in History. */
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: left;
+  box-sizing: content-box;
+}
+
+.item-row .truncate {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-row:hover {
+  background: var(--track);
+}
+
+.item-row:hover .body {
   color: var(--primary);
+}
+
+.item-row-chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* Transactions opened from Analysis. */
+.tx-focus {
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* Category → subcategory donuts: side by side when there's room, stacked otherwise. */
+.pie-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.pie-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pie {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.pie-svg {
+  width: 180px;
+  height: 180px;
+}
+
+.pie-slice {
+  stroke: var(--surface);
+  stroke-width: 2;
+  transition: opacity 0.15s;
+}
+
+.pie-slice.clickable {
+  cursor: pointer;
+}
+
+.pie-slice.clickable:hover {
+  opacity: 0.85 !important;
+}
+
+.pie-center-label {
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.pie-center-value {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.pie-legend {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pie-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.pie-legend-row .swatch {
+  flex-shrink: 0;
+}
+
+.pie-legend-row .truncate {
+  flex: 1;
+  min-width: 0;
+}
+
+button.pie-legend-row:hover {
+  background: var(--background);
+}
+
+.pie-legend-row[aria-pressed='true'] {
+  background: var(--track);
+}
+
+.pie-legend-value {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label);
 }
 
 .bar-detail {
@@ -1695,4 +1829,56 @@ button.bar-row:hover .body {
   flex-shrink: 0;
   margin-top: 2px;
   color: #6d28d9;
+}
+
+/* Reordering chips (e.g. categories on the Add form). */
+.chip.arrange {
+  gap: 4px;
+  padding: 0 4px;
+  border-style: dashed;
+  color: var(--text);
+  cursor: grab;
+  user-select: none;
+}
+
+.chip.arrange.dragging {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  opacity: 0.7;
+}
+
+.chip.arrange .grip {
+  color: var(--text-muted);
+}
+
+.arrange-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--primary);
+}
+
+.arrange-btn:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+
+.arrange-btn:disabled {
+  color: var(--border);
+  cursor: default;
+}
+
+.arrange-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.arrange-bar .muted {
+  flex: 1;
+  min-width: 160px;
+  font-size: 13px;
 }

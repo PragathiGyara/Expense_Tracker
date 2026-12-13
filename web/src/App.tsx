@@ -48,11 +48,18 @@ export default function App() {
 function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [editing, setEditing] = useState<{ tx: Transaction; returnTo: Tab } | null>(null);
+  // Transactions to show in History, chosen from Analysis. Kept until another tab is picked from the menu.
+  const [focus, setFocus] = useState<{ ids: string[]; month: Date } | null>(null);
 
-  // Each screen starts at the top, like a separate page.
+  // Each screen starts at the top, like a separate page; History scrolls to `focus` itself.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    if (!(tab === 'transactions' && focus)) window.scrollTo({ top: 0 });
   }, [tab, editing]);
+
+  const showInHistory = (ids: string[], month: Date) => {
+    setFocus({ ids, month });
+    setTab('transactions');
+  };
 
   const startEditing = (tx: Transaction) => {
     setEditing({ tx, returnTo: tab });
@@ -67,6 +74,7 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
   const changeTab = (next: Tab) => {
     // Leaving the edit form abandons the edit.
     if (editing && next !== 'add') setEditing(null);
+    setFocus(null);
     setTab(next);
   };
 
@@ -76,8 +84,8 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
       <main className="main">
         {tab === 'dashboard' && <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />}
         {tab === 'invoice' && <InvoiceScreen onAddManually={() => setTab('add')} />}
-        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} />}
-        {tab === 'analysis' && <AnalysisScreen />}
+        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} focus={focus} />}
+        {tab === 'analysis' && <AnalysisScreen onShowTransactions={showInHistory} />}
         {tab === 'manage' && <FinancialManagementScreen />}
         {tab === 'settings' && <SettingsScreen userId={user.userId} onLogout={onLogout} />}
 

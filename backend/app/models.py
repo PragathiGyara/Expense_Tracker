@@ -68,6 +68,8 @@ class Category(UserOwned, Base):
 
     name: Mapped[str] = mapped_column(String(50))
     kind: Mapped[str] = mapped_column(String(10))  # "expense" | "income"
+    # Where it shows in the lists; the user can reorder. Ties (e.g. before any reordering) go by id.
+    position: Mapped[int] = mapped_column(Integer, default=0)
 
     subcategories: Mapped[list["Subcategory"]] = relationship(
         back_populates="category", cascade="all, delete-orphan", order_by="Subcategory.id"

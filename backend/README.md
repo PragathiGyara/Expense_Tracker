@@ -61,9 +61,10 @@ Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are a
 | POST   | `/auth/login`                         | Check a user ID and password; returns `{"id", "userId"}`   |
 | GET    | `/preferences`                        | Currency symbol and the salary-at-month-end setting        |
 | PATCH  | `/preferences`                        | Change either field; fields you leave out stay as they are |
-| GET    | `/categories`                         | Categories with their subcategories                        |
+| GET    | `/categories`                         | Categories with their subcategories, in the user's order   |
 | POST   | `/categories`                         | Add a category (`name`, `kind`: expense/income)            |
 | PATCH  | `/categories/{id}`                    | Rename (`name`)                                            |
+| PUT    | `/categories/order`                   | Set the order (`ids`: every category id, in order)         |
 | DELETE | `/categories/{id}`                    | Delete it and its subcategories; transactions become uncategorised |
 | POST   | `/categories/{id}/subcategories`      | Add a subcategory                                          |
 | PATCH  | `/subcategories/{id}`                 | Rename                                                     |
