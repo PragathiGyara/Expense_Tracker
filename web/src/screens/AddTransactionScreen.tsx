@@ -7,7 +7,7 @@ import { Banner, Field, Input, PrimaryButton, Screen, SecondaryButton } from '..
 import { useData } from '../data/DataContext';
 import { Transaction, TransactionDraft, TransactionType } from '../types';
 import { fromISODate, toISODate, today } from '../utils/date';
-import { isPeopleType } from '../utils/finance';
+import { isPeopleType, lastDetailsByItem } from '../utils/finance';
 import { formatMoney, parseAmount } from '../utils/money';
 
 type Props = {
@@ -35,6 +35,10 @@ const DIRECTIONS: { value: TransactionType; label: string }[] = [
 /** Types that share the payee box: switching between them keeps what was typed. */
 const payeeGroup = (type: TransactionType) => (isPeopleType(type) ? 'people' : type);
 
+type AutoField = 'category' | 'subcategory' | 'payee';
+/** How long fields filled in from the item stay highlighted. */
+const FLASH_MS = 3000;
+
 /** Keeps a selection only while it still exists in the (editable) option list. */
 const keepIfPresent = (value: string | null, options: string[]) =>
   value !== null && options.includes(value) ? value : null;
@@ -51,6 +55,12 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
   const [category, setCategory] = useState<string | null>(editing?.category ?? null);
   const [subcategory, setSubcategory] = useState<string | null>(editing?.subcategory ?? null);
   const [itemPurpose, setItemPurpose] = useState(editing?.itemPurpose ?? '');
+  // Auto-fill from the item: a field is left alone once the user sets it (or when editing one that has it).
+  const [categoryChosen, setCategoryChosen] = useState(!!editing?.category);
+  const [payeeChosen, setPayeeChosen] = useState(!!editing?.payee);
+  // What is filled in from the item right now, and the fields to highlight for a few seconds.
+  const [autoFilled, setAutoFilled] = useState<{ from: string; fields: AutoField[] } | null>(null);
+  const [flashing, setFlashing] = useState<AutoField[]>([]);
   const [payee, setPayee] = useState(editing?.payee ?? '');
   const [mode, setMode] = useState<string | null>(editing ? editing.mode : paymentModes[0]?.name ?? null);
   const [paymentApp, setPaymentApp] = useState<string | null>(editing?.app ?? paymentApps[0] ?? null);
@@ -103,6 +113,90 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
   // Keep an edited transaction's old source visible even if it was removed from the list.
   const sourceOptions = payee.trim() && !incomeSources.includes(payee) ? [...incomeSources, payee] : incomeSources;
 
+  const detailsByItem = useMemo(() => lastDetailsByItem(data.transactions), [data.transactions]);
+
+  useEffect(() => {
+    if (flashing.length === 0) return;
+    const timer = setTimeout(() => setFlashing([]), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flashing]);
+
+  /**
+   * Typing or picking an expense item fills in the category, subcategory and payee it was last saved
+   * with, unless the user set them; anything filled in from an earlier item is taken back if the new
+   * one doesn't match.
+   */
+  const changeItem = (text: string) => {
+    setItemPurpose(text);
+    if (type !== 'expense') return;
+    const key = text.trim().toLowerCase();
+    const last = detailsByItem.get(key);
+    const wasFilled = (field: AutoField) => autoFilled?.fields.includes(field) ?? false;
+    const filled: AutoField[] = [];
+
+    if (!categoryChosen) {
+      const lastCategory = last?.category
+        ? categories.find((c) => c.kind === 'expense' && c.name === last.category)
+        : undefined;
+      if (lastCategory) {
+        const sub = last?.subcategory && lastCategory.subcategories.includes(last.subcategory) ? last.subcategory : null;
+        setCategory(lastCategory.name);
+        setSubcategory(sub);
+        filled.push('category');
+        if (sub) filled.push('subcategory');
+      } else if (wasFilled('category')) {
+        setCategory(null);
+        setSubcategory(null);
+      }
+    }
+    if (!payeeChosen) {
+      if (last?.payee) {
+        setPayee(last.payee);
+        filled.push('payee');
+      } else if (wasFilled('payee')) setPayee('');
+    }
+
+    setAutoFilled(filled.length ? { from: text.trim(), fields: filled } : null);
+    // Highlight only when a different item filled them, not on every keystroke.
+    if (filled.length && autoFilled?.from.toLowerCase() !== key) setFlashing(filled);
+    if (!filled.length) setFlashing([]);
+  };
+
+  /** The user set these fields themselves: stop auto-filling them. */
+  const takeOver = (fields: AutoField[]) => {
+    setAutoFilled((a) => {
+      const rest = a ? a.fields.filter((f) => !fields.includes(f)) : [];
+      return a && rest.length ? { ...a, fields: rest } : null;
+    });
+    setFlashing((f) => f.filter((x) => !fields.includes(x)));
+  };
+
+  const pickCategory = (value: string | null) => {
+    setCategory(value);
+    setSubcategory(null);
+    setCategoryChosen(value !== null);
+    takeOver(['category', 'subcategory']);
+  };
+
+  const pickSubcategory = (value: string | null) => {
+    setSubcategory(value);
+    setCategoryChosen(true);
+    takeOver(['category', 'subcategory']);
+  };
+
+  const changePayee = (name: string) => {
+    setPayee(name);
+    if (type !== 'expense') return;
+    setPayeeChosen(name.trim() !== '');
+    takeOver(['payee']);
+  };
+
+  const autoNote =
+    autoFilled &&
+    `Filled in from the last “${autoFilled.from}”: ${autoFilled.fields
+      .join(', ')
+      .replace(/, ([^,]*)$/, ' and $1')}.`;
+
   const itemSuggestions = useMemo(() => {
     const query = itemPurpose.trim().toLowerCase();
     return items.filter((item) => item.toLowerCase() !== query && item.toLowerCase().includes(query)).slice(0, 8);
@@ -148,6 +242,10 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
     setType(next);
     setCategory(null);
     setSubcategory(null);
+    setCategoryChosen(false);
+    setPayeeChosen(false);
+    setAutoFilled(null);
+    setFlashing([]);
     // Expense payees, income sources and people are different lists.
     if (payeeGroup(next) !== payeeGroup(type)) setPayee('');
     clearMessages();
@@ -234,6 +332,10 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
     setItemPurpose('');
     setCategory(null);
     setSubcategory(null);
+    setCategoryChosen(false);
+    setPayeeChosen(false);
+    setAutoFilled(null);
+    setFlashing([]);
     setPayee('');
   };
 
@@ -326,14 +428,11 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
         )}
 
         {!isTransfer && !isPeople && (
-          <Field label={isIncome ? 'Category *' : 'Category'}>
+          <Field label={isIncome ? 'Category *' : 'Category'} highlight={flashing.includes('category')}>
             <ChipSelector
               options={categoryOptions}
               selected={category}
-              onSelect={(value) => {
-                setCategory(value);
-                setSubcategory(null);
-              }}
+              onSelect={pickCategory}
               allowDeselect
               emptyText={`No ${type} categories yet.`}
               onAdd={(name) => void actions.addCategory(name, type as 'expense' | 'income')}
@@ -345,11 +444,11 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
         )}
 
         {!isTransfer && !isPeople && selectedCategory && (
-          <Field label="Subcategory">
+          <Field label="Subcategory" highlight={flashing.includes('subcategory')}>
             <ChipSelector
               options={subcategoryOptions}
               selected={subcategory}
-              onSelect={setSubcategory}
+              onSelect={pickSubcategory}
               allowDeselect
               emptyText={`No subcategories for ${selectedCategory.name} yet.`}
               onAdd={(name) => void actions.addSubcategory(selectedCategory.name, name)}
@@ -363,16 +462,17 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
             <Input
               value={itemPurpose}
               onChangeText={(text) => {
-                setItemPurpose(text);
+                changeItem(text);
                 clearMessages();
               }}
               placeholder={isTransfer ? 'e.g. Moved savings' : isPeople ? 'e.g. Birthday gift' : 'What was it for?'}
               aria-label={type === 'expense' ? 'Item or purpose' : 'Note'}
             />
+            {type === 'expense' && autoNote && <p className="hint filled-note">{autoNote}</p>}
             {type === 'expense' && (itemSuggestions.length > 0 || canSaveItem) && (
               <div className="suggestions">
                 {itemSuggestions.map((item) => (
-                  <button key={item} type="button" className="suggestion" onClick={() => setItemPurpose(item)}>
+                  <button key={item} type="button" className="suggestion" onClick={() => changeItem(item)}>
                     {item}
                   </button>
                 ))}
@@ -404,7 +504,9 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
           </Field>
         )}
 
-        {type === 'expense' && <PayeeField value={payee} onChange={setPayee} />}
+        {type === 'expense' && (
+          <PayeeField value={payee} onChange={changePayee} highlight={flashing.includes('payee')} />
+        )}
 
         {usesPaymentMode && (
           <Field label="Payment Mode">

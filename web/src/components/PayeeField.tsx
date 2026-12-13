@@ -9,6 +9,8 @@ type Props = {
   list?: 'payees' | 'people';
   label?: string;
   placeholder?: string;
+  /** Briefly marks the field, e.g. when it was filled in automatically. */
+  highlight?: boolean;
 };
 
 /**
@@ -22,6 +24,7 @@ export function PayeeField({
   list = 'payees',
   label = 'Payee',
   placeholder = 'Person or merchant',
+  highlight = false,
 }: Props) {
   const { data, actions } = useData();
   const saved = data.settings[list];
@@ -35,7 +38,7 @@ export function PayeeField({
   }, [saved, typed]);
 
   return (
-    <Field label={label}>
+    <Field label={label} highlight={highlight}>
       <Input value={value} onChangeText={onChange} placeholder={placeholder} aria-label={label.replace(' *', '')} />
       {(suggestions.length > 0 || canSave) && (
         <div className="suggestions">

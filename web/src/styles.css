@@ -1915,3 +1915,33 @@ button.pie-legend-row:hover {
 .day-add:hover {
   background: var(--primary-soft);
 }
+
+/* Fields filled in from the item: "Filled in from the last …" note, and a brief highlight. */
+.filled-note {
+  margin: 6px 0 0;
+  text-align: left;
+}
+
+.field {
+  border-radius: 10px;
+  transition:
+    background-color 0.6s ease,
+    box-shadow 0.6s ease;
+}
+
+.field.highlight {
+  background: var(--primary-soft);
+  /* Spread the colour around the field without moving anything. */
+  box-shadow: 0 0 0 8px var(--primary-soft);
+}
+
+.auto-badge {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}

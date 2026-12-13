@@ -85,3 +85,24 @@ export const sortNewestFirst = (transactions: Transaction[]) =>
   [...transactions].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
   );
+
+/**
+ * For each expense item name (lower-cased, trimmed): the category and subcategory it was most recently
+ * saved with (skipping expenses without a category), and the payee it was most recently paid to
+ * (skipping ones without a payee).
+ */
+export function lastDetailsByItem(transactions: Transaction[]) {
+  const map = new Map<string, { category?: string; subcategory?: string | null; payee?: string }>();
+  for (const tx of sortNewestFirst(transactions)) {
+    const key = tx.itemPurpose.trim().toLowerCase();
+    if (tx.type !== 'expense' || !key) continue;
+    const entry = map.get(key) ?? {};
+    if (!entry.category && tx.category) {
+      entry.category = tx.category;
+      entry.subcategory = tx.subcategory;
+    }
+    if (!entry.payee && tx.payee.trim()) entry.payee = tx.payee.trim();
+    map.set(key, entry);
+  }
+  return map;
+}

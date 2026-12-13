@@ -114,10 +114,22 @@ export function Card({
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({
+  label,
+  children,
+  highlight = false,
+}: {
+  label: string;
+  children: ReactNode;
+  /** Briefly marks the field, e.g. when it was filled in automatically. */
+  highlight?: boolean;
+}) {
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.field, highlight && styles.fieldHighlight]}>
+      <Text style={styles.label}>
+        {label}
+        {highlight && <Text style={styles.autoBadge}>  Auto-filled</Text>}
+      </Text>
       {children}
     </View>
   );
@@ -288,6 +300,16 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   cardDescription: { marginTop: -4, marginBottom: 8, fontSize: 13, color: colors.textMuted },
   field: { marginBottom: 18 },
+  // Same size as a field: the padding is taken back with negative margin, so nothing moves.
+  fieldHighlight: {
+    marginHorizontal: -8,
+    marginTop: -8,
+    marginBottom: 10,
+    padding: 8,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+  },
+  autoBadge: { fontSize: 11, fontWeight: '700', color: colors.primary },
   label: { marginBottom: 8, fontSize: 14, fontWeight: '600', color: colors.label },
   input: {
     height: 50,

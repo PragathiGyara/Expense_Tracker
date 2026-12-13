@@ -89,10 +89,22 @@ export function Card({
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({
+  label,
+  children,
+  highlight = false,
+}: {
+  label: string;
+  children: ReactNode;
+  /** Briefly marks the field, e.g. when it was filled in automatically. */
+  highlight?: boolean;
+}) {
   return (
-    <div className="field" role="group" aria-label={label}>
-      <span className="field-label">{label}</span>
+    <div className={highlight ? 'field highlight' : 'field'} role="group" aria-label={label}>
+      <span className="field-label">
+        {label}
+        {highlight && <span className="auto-badge">Auto-filled</span>}
+      </span>
       {children}
     </div>
   );
