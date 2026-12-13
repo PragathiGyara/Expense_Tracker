@@ -1,5 +1,6 @@
 import { AlertCircle, CalendarDays, LucideIcon, PieChart, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
 import { TransactionRow } from '../components/TransactionRow';
+import { DataFreshness } from '../components/DataFreshness';
 import { PeopleLine } from '../components/PeopleLine';
 import { Card, EmptyState, ProgressBar, Screen, SecondaryButton } from '../components/ui';
 import { useData } from '../data/DataContext';
@@ -100,6 +101,7 @@ export function DashboardScreen({ onEdit, onSeeAll }: Props) {
           Across {accounts.length} account{accounts.length === 1 ? '' : 's'}
         </div>
       </div>
+      <DataFreshness transactions={transactions} />
 
       <Card title={formatMonth(period)} description={salaryAtMonthEnd ? formatPeriodRange(period, true) : undefined}>
         <div className="tiles">

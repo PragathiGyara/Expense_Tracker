@@ -1882,3 +1882,18 @@ button.pie-legend-row:hover {
   min-width: 160px;
   font-size: 13px;
 }
+
+/* "Data added up to …" under the dashboard balance. */
+.data-freshness {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: -6px 0 0; /* sits just under the balance */
+  font-size: 14px;
+}
+
+.data-freshness svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--text-muted);
+}

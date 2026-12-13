@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
+import { DataFreshness } from '../components/DataFreshness';
 import { PeopleLine } from '../components/PeopleLine';
 import { TransactionRow } from '../components/TransactionRow';
 import { Card, EmptyState, ProgressBar, Screen, SecondaryButton, ui } from '../components/ui';
@@ -116,6 +117,7 @@ export function DashboardScreen({ onEdit, onSeeAll }: Props) {
           Across {accounts.length} account{accounts.length === 1 ? '' : 's'}
         </Text>
       </View>
+      <DataFreshness transactions={transactions} />
 
       <Card
         title={formatMonth(period)}

@@ -19,6 +19,22 @@ export function accountBalance(account: Account, transactions: Transaction[]) {
   return balance;
 }
 
+/**
+ * How up to date the data is: the latest transaction date, and when a transaction was last added
+ * (null if no transaction has a creation time). Null when there are no transactions.
+ */
+export function dataFreshness(transactions: Transaction[]) {
+  if (transactions.length === 0) return null;
+  let latestDate = transactions[0].date;
+  let lastAdded = NaN;
+  for (const tx of transactions) {
+    if (tx.date > latestDate) latestDate = tx.date;
+    const added = Date.parse(tx.createdAt);
+    if (!Number.isNaN(added) && (Number.isNaN(lastAdded) || added > lastAdded)) lastAdded = added;
+  }
+  return { latestDate, lastAddedAt: Number.isNaN(lastAdded) ? null : new Date(lastAdded) };
+}
+
 /** Transactions in the budget month `month` (YYYY-MM). See `periodKey` for how months are counted. */
 export const inMonth = (transactions: Transaction[], month: string, salaryAtMonthEnd: boolean) =>
   transactions.filter((tx) => periodKey(tx.date, salaryAtMonthEnd) === month);

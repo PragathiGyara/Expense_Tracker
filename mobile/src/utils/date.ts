@@ -38,6 +38,25 @@ export const monthKey = (date: Date) => toISODate(date).slice(0, 7);
 export const formatDate = (date: Date) =>
   `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 
+const formatClock = (date: Date) => {
+  const h = date.getHours() % 12 || 12;
+  return `${h}:${String(date.getMinutes()).padStart(2, '0')} ${date.getHours() < 12 ? 'am' : 'pm'}`;
+};
+
+/** When something happened: "just now", "25 min ago", "today at 3:40 pm", "yesterday at 9:05 am", "Fri, 5 Dec 2026 at 9:05 am". */
+export const formatTimeAgo = (when: Date, now = new Date()) => {
+  const minutes = Math.floor((now.getTime() - when.getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const day = startOfDay(when);
+  if (sameDay(day, today())) return `today at ${formatClock(when)}`;
+  if (sameDay(day, addDays(today(), -1))) return `yesterday at ${formatClock(when)}`;
+  return `${formatDate(day)} at ${formatClock(when)}`;
+};
+
+/** Whole days from a YYYY-MM-DD date to today (0 for today, negative for future dates). */
+export const daysAgo = (iso: string) => Math.round((today().getTime() - fromISODate(iso).getTime()) / 86_400_000);
+
 export const formatMonth = (date: Date) => `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 
 /** "Today", "Yesterday" or a full date. */

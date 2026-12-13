@@ -232,3 +232,9 @@ def test_reorder_categories(client):
     assert client.put("/categories/order", json={"ids": wanted[1:]}).status_code == 422
     assert client.put("/categories/order", json={"ids": wanted + [wanted[0]]}).status_code == 422
     assert client.put("/categories/order", json={"ids": wanted[:-1] + [99999]}).status_code == 422
+
+
+def test_times_are_sent_as_utc(client):
+    tx = client.post("/transactions", json={"type": "expense", "amount": 1, "date": "2026-12-03", "itemPurpose": "x"}).json()
+    assert tx["createdAt"].endswith("Z") and tx["updatedAt"].endswith("Z")
+    assert client.get("/transactions").json()[0]["createdAt"] == tx["createdAt"]

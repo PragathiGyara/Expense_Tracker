@@ -4,7 +4,7 @@ import datetime as dt
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
 
@@ -16,6 +16,15 @@ CurrencySymbol = Annotated[str, StringConstraints(strip_whitespace=True, min_len
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 # Rupees with at most 2 decimals, e.g. 250 or 99.50. Stored as paise.
 Amount = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
+
+
+def _as_utc(value: dt.datetime) -> dt.datetime:
+    """SQLite gives times back without a timezone; they are stored in UTC, so say so in the JSON."""
+    return value.replace(tzinfo=dt.timezone.utc) if value.tzinfo is None else value
+
+
+# A stored time, sent as e.g. "2026-12-12T04:40:16Z" so browsers read it in the right timezone.
+UtcDatetime = Annotated[dt.datetime, AfterValidator(_as_utc)]
 
 
 def to_paise(amount: Decimal) -> int:
@@ -154,8 +163,8 @@ class TransactionOut(CamelModel):
     account_id: int | None
     to_account_id: int | None
     invoice_id: int | None
-    created_at: dt.datetime
-    updated_at: dt.datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 # ---------- Invoices ----------
@@ -183,7 +192,7 @@ class InvoiceOut(CamelModel):
     size_bytes: int
     # uploaded | read | unreadable | added (while transactions saved from it exist)
     status: str = Field(validation_alias=AliasChoices("current_status", "status"))
-    created_at: dt.datetime
+    created_at: UtcDatetime
     # The suggestion once read: merchant, date, total, currency, paymentMode, notes, isInvoice,
     # and lines of {item, amount, category, subcategory}. Already camelCase.
     reading: dict | None
