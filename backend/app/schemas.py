@@ -163,6 +163,7 @@ class TransactionOut(CamelModel):
     account_id: int | None
     to_account_id: int | None
     invoice_id: int | None
+    group_id: int | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

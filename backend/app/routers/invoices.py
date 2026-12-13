@@ -24,8 +24,8 @@ from ..deps import current_user_id
 from ..invoice_reader import NotProcessable, read_pdf
 from ..logging_setup import logger
 from ..models import Category, Invoice, Subcategory, Transaction
-from ..schemas import InvoiceLineIn, InvoiceName, InvoiceOut, InvoiceUpdate, TransactionOut, to_paise
-from .transactions import validate
+from ..line_sets import replace_lines
+from ..schemas import InvoiceLineIn, InvoiceName, InvoiceOut, InvoiceUpdate, TransactionOut
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
@@ -171,58 +171,12 @@ def save_invoice_transactions(
     user_id: int = Depends(current_user_id),
 ):
     """Makes the invoice's transactions exactly these lines, all or none, so nothing is ever duplicated.
-
-    A line with `id` updates that transaction (it must have been saved from this invoice), a line
-    without `id` is created, and transactions saved from this invoice that aren't listed are deleted.
-    Same rules as POST /transactions. Errors name the line: {"field": "lines[2].itemPurpose",
-    "message": "Line 3: Enter what …"}.
-    """
+    See line_sets.replace_lines for the rules."""
     invoice = _get_or_404(db, invoice_id, user_id)
-    if not body:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add at least one line.")
-
-    existing = {tx.id: tx for tx in invoice.transactions}
-    problems = []
-    seen_ids = set()
-    for index, line in enumerate(body):
-        if line.id is not None:
-            if line.id not in existing:
-                problems.append({"field": f"lines[{index}].id", "message": f"Line {index + 1}: that transaction isn't from this invoice."})
-            elif line.id in seen_ids:
-                problems.append({"field": f"lines[{index}].id", "message": f"Line {index + 1}: listed twice."})
-            seen_ids.add(line.id)
-        try:
-            validate(db, line, user_id)
-        except HTTPException as err:
-            problems += [
-                {"field": f"lines[{index}].{p['field']}", "message": f"Line {index + 1}: {p['message']}"}
-                for p in err.detail
-            ]
-    if problems:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problems)
-
-    saved = []
-    for line in body:
-        values = line.model_dump(exclude={"amount", "id"})
-        if line.id is not None:
-            tx = existing[line.id]
-            for key, value in values.items():
-                setattr(tx, key, value)
-            tx.amount_paise = to_paise(line.amount)
-        else:
-            tx = Transaction(user_id=user_id, invoice_id=invoice.id, **values, amount_paise=to_paise(line.amount))
-            db.add(tx)
-        saved.append(tx)
-    removed = [tx for tx_id, tx in existing.items() if tx_id not in seen_ids]
-    for tx in removed:
-        db.delete(tx)
-    db.commit()
-    for tx in saved:
-        db.refresh(tx)
+    saved, updated, deleted = replace_lines(db, user_id, invoice.transactions, body, {"invoice_id": invoice.id}, "invoice")
     db.expire(invoice)
     logger.info(
-        "Invoice %s: %d transactions updated, %d added, %d deleted",
-        invoice.id, len(seen_ids), len(saved) - len(seen_ids), len(removed),
+        "Invoice %s: %d transactions updated, %d added, %d deleted", invoice.id, updated, len(saved) - updated, deleted
     )
     return saved
 

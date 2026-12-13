@@ -61,11 +61,13 @@ export type Transaction = {
   toAccount: string | null;
   /** The invoice it was saved from; items of one order share it. */
   invoiceId: number | null;
+  /** Set when it was added as one of several items together (a group). */
+  groupId: number | null;
   createdAt: string;
 };
 
 /** A transaction without bookkeeping fields, used by the form and recurring templates. */
-export type TransactionDraft = Omit<Transaction, 'id' | 'createdAt' | 'invoiceId'>;
+export type TransactionDraft = Omit<Transaction, 'id' | 'createdAt' | 'invoiceId' | 'groupId'>;
 
 export type Budget = {
   category: string;

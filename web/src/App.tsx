@@ -48,6 +48,8 @@ export default function App() {
 function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [editing, setEditing] = useState<{ tx: Transaction; returnTo: Tab } | null>(null);
+  // A group (several items added together) being edited as a whole, from History.
+  const [editingGroup, setEditingGroup] = useState<{ groupId: number; returnTo: Tab } | null>(null);
   // Transactions to show in History, chosen from Analysis. Kept until another tab is picked from the menu.
   const [focus, setFocus] = useState<{ ids: string[]; month: Date } | null>(null);
   // A date to put in the Add form, picked from a day in History. `at` makes picking the same day again apply.
@@ -56,7 +58,7 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
   // Each screen starts at the top, like a separate page; History scrolls to `focus` itself.
   useEffect(() => {
     if (!(tab === 'transactions' && focus)) window.scrollTo({ top: 0 });
-  }, [tab, editing]);
+  }, [tab, editing, editingGroup]);
 
   const showInHistory = (ids: string[], month: Date) => {
     setFocus({ ids, month });
@@ -68,20 +70,32 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
     setTab('add');
   };
 
+  const startEditingGroup = (groupId: number) => {
+    setEditing(null);
+    setEditingGroup({ groupId, returnTo: tab });
+    setTab('add');
+  };
+
   const addForDate = (date: string) => {
     setEditing(null);
+    setEditingGroup(null);
     setAddOn({ date, at: Date.now() });
     setTab('add');
   };
 
   const finishEditing = () => {
-    if (editing) setTab(editing.returnTo);
+    const current = editing ?? editingGroup;
+    if (current) setTab(current.returnTo);
     setEditing(null);
+    setEditingGroup(null);
   };
 
   const changeTab = (next: Tab) => {
     // Leaving the edit form abandons the edit.
-    if (editing && next !== 'add') setEditing(null);
+    if (next !== 'add') {
+      setEditing(null);
+      setEditingGroup(null);
+    }
     setFocus(null);
     setTab(next);
   };
@@ -92,17 +106,30 @@ function Main({ user, onLogout }: { user: User; onLogout: () => void }) {
       <main className="main">
         {tab === 'dashboard' && <DashboardScreen onEdit={startEditing} onSeeAll={() => setTab('transactions')} />}
         {tab === 'invoice' && <InvoiceScreen onAddManually={() => setTab('add')} />}
-        {tab === 'transactions' && <TransactionsScreen onEdit={startEditing} onAddForDate={addForDate} focus={focus} />}
+        {tab === 'transactions' && <TransactionsScreen
+            onEdit={startEditing}
+            onAddForDate={addForDate}
+            onEditGroup={startEditingGroup}
+            focus={focus}
+          />}
         {tab === 'analysis' && <AnalysisScreen onShowTransactions={showInHistory} />}
         {tab === 'manage' && <FinancialManagementScreen />}
         {tab === 'settings' && <SettingsScreen userId={user.userId} onLogout={onLogout} />}
 
         {/* The new-transaction form stays mounted (just hidden) so half-typed input survives tab switches. */}
-        <div className={tab !== 'add' || editing ? 'hidden' : undefined}>
+        <div className={tab !== 'add' || editing || editingGroup ? 'hidden' : undefined}>
           <AddTransactionScreen editing={null} onDoneEditing={finishEditing} startDate={addOn} />
         </div>
         {tab === 'add' && editing && (
           <AddTransactionScreen key={editing.tx.id} editing={editing.tx} onDoneEditing={finishEditing} />
+        )}
+        {tab === 'add' && editingGroup && (
+          <AddTransactionScreen
+            key={`group-${editingGroup.groupId}`}
+            editing={null}
+            editingGroup={editingGroup.groupId}
+            onDoneEditing={finishEditing}
+          />
         )}
       </main>
     </div>

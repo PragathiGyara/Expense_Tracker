@@ -136,6 +136,10 @@ class Transaction(UserOwned, Base):
 
     # Set when the transaction was saved from an invoice; reviewing that invoice again edits it.
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"), default=None, index=True)
+    # Set when it was added as one of several items together (see TransactionGroup).
+    group_id: Mapped[int | None] = mapped_column(
+        ForeignKey("transaction_groups.id", ondelete="SET NULL"), default=None, index=True
+    )
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -143,6 +147,16 @@ class Transaction(UserOwned, Base):
     @property
     def amount(self) -> float:
         return self.amount_paise / 100
+
+
+class TransactionGroup(UserOwned, Base):
+    """Expenses added together as one group of items (e.g. one shopping trip), shown together in History."""
+
+    __tablename__ = "transaction_groups"
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    transactions: Mapped[list["Transaction"]] = relationship(viewonly=True, order_by="Transaction.id")
 
 
 class Invoice(UserOwned, Base):

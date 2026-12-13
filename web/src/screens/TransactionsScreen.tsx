@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Plus, ShoppingBag } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Plus, ShoppingBag } from 'lucide-react';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { ChipSelector } from '../components/ChipSelector';
 import { PeopleLine } from '../components/PeopleLine';
@@ -25,10 +25,13 @@ const ARRANGE_SHORT: Record<Arrange, string> = {
 export function TransactionsScreen({
   onEdit,
   onAddForDate,
+  onEditGroup,
   focus,
 }: {
   /** Opens the Add form with this date (YYYY-MM-DD). */
   onAddForDate: (date: string) => void;
+  /** Opens a group (several items added together) for editing all its items. */
+  onEditGroup: (groupId: number) => void;
   onEdit: (tx: Transaction) => void;
   /** Transactions to scroll to and highlight, in the month they were picked from. */
   focus?: { ids: string[]; month: Date } | null;
@@ -50,12 +53,13 @@ export function TransactionsScreen({
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   // Orders holding a focused transaction start open, so it can be seen.
-  const [openOrders, setOpenOrders] = useState<Set<number>>(
+  const [openOrders, setOpenOrders] = useState<Set<string>>(
     () =>
       new Set(
         transactions
-          .filter((tx) => focus?.ids.includes(tx.id) && tx.invoiceId !== null)
-          .map((tx) => tx.invoiceId as number),
+          .filter((tx) => focus?.ids.includes(tx.id))
+          .map(setKey)
+          .filter((key): key is string => key !== null),
       ),
   );
   const focusIds = useMemo(() => new Set(focus?.ids), [focus]);
@@ -67,11 +71,11 @@ export function TransactionsScreen({
     document.querySelector(selector)?.scrollIntoView({ block: 'center' });
   }, [focus]);
 
-  const toggleOrder = (invoiceId: number) =>
+  const toggleOrder = (key: string) =>
     setOpenOrders((open) => {
       const next = new Set(open);
-      if (next.has(invoiceId)) next.delete(invoiceId);
-      else next.add(invoiceId);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
 
@@ -282,11 +286,14 @@ export function TransactionsScreen({
                     renderRow(entry.tx)
                   ) : (
                     <OrderGroup
-                      key={`order-${entry.invoiceId}`}
+                      key={entry.key}
                       txs={entry.txs}
                       symbol={symbol}
-                      open={openOrders.has(entry.invoiceId)}
-                      onToggle={() => toggleOrder(entry.invoiceId)}
+                      open={openOrders.has(entry.key)}
+                      onToggle={() => toggleOrder(entry.key)}
+                      onEditGroup={
+                        entry.txs[0].groupId !== null ? () => onEditGroup(entry.txs[0].groupId!) : undefined
+                      }
                     >
                       {entry.txs.map(renderRow)}
                     </OrderGroup>
@@ -312,26 +319,34 @@ function SummaryItem({ label, value }: { label: string; value: string }) {
   );
 }
 
-type Entry = { kind: 'single'; tx: Transaction } | { kind: 'order'; invoiceId: number; txs: Transaction[] };
+type Entry = { kind: 'single'; tx: Transaction } | { kind: 'order'; key: string; txs: Transaction[] };
+
+/** Which set of items a transaction belongs to: an invoice, or a group added together. */
+function setKey(tx: Transaction) {
+  if (tx.invoiceId !== null) return `invoice-${tx.invoiceId}`;
+  if (tx.groupId !== null) return `group-${tx.groupId}`;
+  return null;
+}
 
 /**
- * A day's transactions with the items of one order (saved from the same invoice) kept together,
- * where the order's first item appears. An order with one item shown is a normal row.
+ * A day's transactions with the items of one order (saved from the same invoice, or added together as a
+ * group) kept together, where its first item appears. An order with one item shown is a normal row.
  */
 function orderEntries(txs: Transaction[]): Entry[] {
   const entries: Entry[] = [];
-  const orders = new Map<number, Transaction[]>();
+  const orders = new Map<string, Transaction[]>();
   for (const tx of txs) {
-    if (tx.invoiceId === null) {
+    const key = setKey(tx);
+    if (key === null) {
       entries.push({ kind: 'single', tx });
       continue;
     }
-    const items = orders.get(tx.invoiceId);
+    const items = orders.get(key);
     if (items) items.push(tx);
     else {
       const list = [tx];
-      orders.set(tx.invoiceId, list);
-      entries.push({ kind: 'order', invoiceId: tx.invoiceId, txs: list });
+      orders.set(key, list);
+      entries.push({ kind: 'order', key, txs: list });
     }
   }
   return entries.map((e) => (e.kind === 'order' && e.txs.length === 1 ? { kind: 'single', tx: e.txs[0] } : e));
@@ -343,16 +358,20 @@ function OrderGroup({
   symbol,
   open,
   onToggle,
+  onEditGroup,
   children,
 }: {
   txs: Transaction[];
   symbol: string;
   open: boolean;
   onToggle: () => void;
+  /** For a group added together: opens all its items for editing. */
+  onEditGroup?: () => void;
   children: ReactNode;
 }) {
   const total = txs.reduce((sum, tx) => sum + (tx.type === 'expense' ? -tx.amount : tx.amount), 0);
-  const title = txs[0].payee || 'Order';
+  const isGroup = txs[0].invoiceId === null;
+  const title = txs[0].payee || (isGroup ? 'Group' : 'Order');
   const preview = txs.map((tx) => tx.itemPurpose).filter(Boolean).join(', ');
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -363,14 +382,23 @@ function OrderGroup({
         </span>
         <span className="tx-text">
           <span className="tx-title">
-            {title} <span className="order-badge">Order · {txs.length} items</span>
+            {title} <span className="order-badge">{isGroup ? 'Group' : 'Order'} · {txs.length} items</span>
           </span>
           {!open && <span className="tx-details">{preview}</span>}
         </span>
         <span className="tx-amount expense">{formatMoney(total, symbol, { signed: true })}</span>
         <Chevron size={18} className="order-chevron" />
       </button>
-      {open && <div className="order-items">{children}</div>}
+      {open && (
+        <div className="order-items">
+          {children}
+          {onEditGroup && (
+            <button type="button" className="btn-outline sm edit-group" onClick={onEditGroup}>
+              <Pencil size={14} /> Edit group
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

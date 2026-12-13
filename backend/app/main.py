@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, SessionLocal, add_missing_columns, engine
 from .logging_setup import RequestLoggingMiddleware, install_db_logging, logger, setup_logging
-from .routers import auth, invoices, lists, preferences, transactions
+from .routers import auth, groups, invoices, lists, preferences, transactions
 from .seed import seed_defaults
 
 
@@ -53,3 +53,4 @@ app.include_router(preferences.router)
 app.include_router(lists.router)
 app.include_router(transactions.router)
 app.include_router(invoices.router)
+app.include_router(groups.router)

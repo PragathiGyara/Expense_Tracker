@@ -28,6 +28,8 @@ export type ApiTransaction = ApiTransactionIn & {
   userId: number;
   /** The invoice it was saved from, if any. */
   invoiceId: number | null;
+  /** The group it was added in, if any (several items added together). */
+  groupId: number | null;
   createdAt: string;
   updatedAt: string;
 };

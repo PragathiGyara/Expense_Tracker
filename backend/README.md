@@ -95,6 +95,9 @@ Follow the file live with `tail -f logs/backend.log`. Passwords and tokens are a
 | PUT    | `/invoices/{id}/transactions`         | Save the reviewed lines, all or none. Lines with `id` update that transaction, lines without are created, and the invoice's other transactions are deleted, so saving again never duplicates |
 | GET    | `/invoices/{id}/file`                 | The uploaded file itself                                   |
 | DELETE | `/invoices/{id}`                      | Delete the invoice and its file                            |
+| POST   | `/transaction-groups`                 | Add several expenses together as one group (list of transactions) |
+| PUT    | `/transaction-groups/{id}/transactions` | Make the group exactly these lines (`id` edits, none adds, unlisted deleted) |
+| DELETE | `/transaction-groups/{id}`            | Delete the group and its transactions                      |
 
 **Which user's data:** send the `id` from login in an `X-User-Id` header; without it, requests use
 user 1. Nothing verifies the header yet, so login only decides whose data you see. Passwords are

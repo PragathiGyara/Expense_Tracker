@@ -48,6 +48,7 @@ ADDED_COLUMNS = [
     ("invoices", "added_count", "INTEGER NOT NULL DEFAULT 0"),  # no longer used; counted from transactions
     ("transactions", "invoice_id", "INTEGER REFERENCES invoices(id) ON DELETE SET NULL"),
     ("categories", "position", "INTEGER NOT NULL DEFAULT 0"),
+    ("transactions", "group_id", "INTEGER REFERENCES transaction_groups(id) ON DELETE SET NULL"),
 ]
 
 

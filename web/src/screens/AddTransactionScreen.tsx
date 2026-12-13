@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChipSelector } from '../components/ChipSelector';
 import { DateStepper } from '../components/DateStepper';
+import { EditLine, LineItemsEditor, newLine, savedToEditLine } from '../components/LineItemsEditor';
 import { OpeningBalancePrompt } from '../components/OpeningBalancePrompt';
 import { PayeeField } from '../components/PayeeField';
 import { Banner, Field, Input, PrimaryButton, Screen, SecondaryButton } from '../components/ui';
@@ -17,7 +18,12 @@ type Props = {
   onDoneEditing: () => void;
   /** Sets the date when it changes (e.g. "Add" on a day in History); `at` tells repeat picks apart. */
   startDate?: { date: string; at: number } | null;
+  /** When set, the form edits every item of this group (expenses added together). */
+  editingGroup?: number | null;
 };
+
+/** Two empty item rows to start a new group with. */
+const blankLines = () => [newLine(), newLine()];
 
 const TYPES: { value: TransactionType; label: string }[] = [
   { value: 'expense', label: 'Expense' },
@@ -43,11 +49,24 @@ const FLASH_MS = 3000;
 const keepIfPresent = (value: string | null, options: string[]) =>
   value !== null && options.includes(value) ? value : null;
 
-export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Props) {
+export function AddTransactionScreen({ editing: editingTx, onDoneEditing, startDate, editingGroup = null }: Props) {
   const { data, actions } = useData();
   const { settings, accounts } = data;
   const { categories, paymentModes, paymentApps, items, incomeSources } = settings;
   const symbol = settings.preferences.currencySymbol;
+
+  // A group being edited: its items, in the order they were added. The shared fields come from the first.
+  const [groupItems] = useState(() =>
+    editingGroup === null
+      ? []
+      : data.transactions.filter((tx) => tx.groupId === editingGroup).sort((a, b) => Number(a.id) - Number(b.id)),
+  );
+  const editing = editingTx ?? groupItems[0] ?? null;
+  // "Several items": one expense per line, saved together as a group.
+  const [grouped, setGrouped] = useState(editingGroup !== null);
+  const [lines, setLines] = useState<EditLine[]>(() =>
+    groupItems.length ? groupItems.map(savedToEditLine) : blankLines(),
+  );
 
   const [type, setType] = useState<TransactionType>(editing?.type ?? 'expense');
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '');
@@ -78,6 +97,11 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
   const isSent = type === 'sent';
   const isReceived = type === 'received';
   const usesPaymentMode = type === 'expense' || isSent;
+  const isGroup = type === 'expense' && grouped;
+  // Item rows left completely empty (like the spare second row) are ignored.
+  const filledLines = lines.filter((l) => l.item.trim() || l.amount.trim());
+  const lineAmounts = filledLines.map((l) => parseAmount(l.amount));
+  const linesTotal = lineAmounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
   const categoryOptions = categories.filter((c) => c.kind === type).map((c) => c.name);
   const selectedCategory = categories.find((c) => c.name === category && c.kind === type);
   const subcategoryOptions = selectedCategory?.subcategories ?? [];
@@ -251,9 +275,51 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
     clearMessages();
   };
 
+  /** Saves the item rows as one group: a new group, or the changes to the one being edited. */
+  const handleSaveGroup = async () => {
+    if (filledLines.length === 0) return setError('Add at least one item.');
+    const problem = filledLines.findIndex((l, i) => !l.item.trim() || lineAmounts[i] === null);
+    if (problem >= 0) {
+      const l = filledLines[problem];
+      return setError(
+        `Item ${problem + 1}: ${!l.item.trim() ? 'enter what it was for' : 'enter a valid amount, e.g. 250 or 99.50'}.`,
+      );
+    }
+    const drafts = filledLines.map((l, i) => ({
+      id: l.id,
+      type: 'expense' as const,
+      amount: lineAmounts[i]!,
+      date: toISODate(date),
+      category: l.category,
+      subcategory: l.subcategory,
+      itemPurpose: l.item.trim(),
+      payee: payee.trim(),
+      mode,
+      app: showPaymentApp ? paymentApp : null,
+      account,
+      toAccount: null,
+    }));
+    setSaving(true);
+    const failed =
+      editingGroup !== null
+        ? await actions.saveGroup(editingGroup, drafts)
+        : await actions.addGroup(drafts.map(({ id: _, ...draft }) => draft));
+    setSaving(false);
+    if (failed) return setError(`Couldn't save: ${failed}`);
+    if (editingGroup !== null) return onDoneEditing();
+
+    setError(null);
+    setSavedMessage(
+      `Saved a group of ${drafts.length} ${drafts.length === 1 ? 'item' : 'items'} — ${formatMoney(linesTotal, symbol)}`,
+    );
+    // Keep date/payee/mode/app/account for the next group; start the items afresh.
+    setLines(blankLines());
+  };
+
   const handleSave = async () => {
     if (saving) return;
     setSavedMessage(null);
+    if (isGroup) return handleSaveGroup();
     const value = parseAmount(amount);
     if (value === null) {
       setError('Enter a valid amount, e.g. 250 or 99.50.');
@@ -345,12 +411,14 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
       setConfirmDelete(true);
       return;
     }
-    if (!(await actions.deleteTransaction(editing.id))) onDoneEditing();
+    const failed =
+      editingGroup !== null ? await actions.deleteGroup(editingGroup) : await actions.deleteTransaction(editing.id);
+    if (!failed) onDoneEditing();
   };
 
   return (
     <Screen
-      title={editing ? 'Edit Transaction' : 'Add Transaction'}
+      title={editingGroup !== null ? 'Edit Group' : editing ? 'Edit Transaction' : 'Add Transaction'}
       right={editing ? <SecondaryButton label="Cancel" onPress={onDoneEditing} /> : undefined}
     >
       <form
@@ -359,18 +427,51 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
           handleSave();
         }}
       >
-        <div className="segmented" role="group" aria-label="Transaction type">
-          {TYPES.map((t) => (
+        {editingGroup === null && (
+          <div className="segmented" role="group" aria-label="Transaction type">
+            {TYPES.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                aria-pressed={payeeGroup(t.value) === payeeGroup(type)}
+                onClick={() => payeeGroup(t.value) !== payeeGroup(type) && handleTypeChange(t.value)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {type === 'expense' && !editingTx && editingGroup === null && (
+          <div className="segmented compact" role="group" aria-label="One item or several">
             <button
-              key={t.value}
               type="button"
-              aria-pressed={payeeGroup(t.value) === payeeGroup(type)}
-              onClick={() => payeeGroup(t.value) !== payeeGroup(type) && handleTypeChange(t.value)}
+              aria-pressed={!grouped}
+              onClick={() => {
+                setGrouped(false);
+                clearMessages();
+              }}
             >
-              {t.label}
+              One item
             </button>
-          ))}
-        </div>
+            <button
+              type="button"
+              aria-pressed={grouped}
+              onClick={() => {
+                setGrouped(true);
+                clearMessages();
+              }}
+            >
+              Several items (group)
+            </button>
+          </div>
+        )}
+        {isGroup && (
+          <p className="hint people-hint">
+            Each item is saved as its own expense with the date, payee, payment and account below. History shows them
+            together as one group with its total.
+          </p>
+        )}
 
         {isPeople && (
           <>
@@ -393,26 +494,41 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
           </>
         )}
 
-        <Field label="Amount *">
-          <div className="amount-box">
-            <span className="symbol">{symbol}</span>
-            <input
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value);
-                clearMessages();
-              }}
-              placeholder="0.00"
-              inputMode="decimal"
-              aria-label="Amount"
-              autoFocus={!!editing}
-            />
-          </div>
-        </Field>
+        {!isGroup && (
+          <Field label="Amount *">
+            <div className="amount-box">
+              <span className="symbol">{symbol}</span>
+              <input
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  clearMessages();
+                }}
+                placeholder="0.00"
+                inputMode="decimal"
+                aria-label="Amount"
+                autoFocus={!!editing}
+              />
+            </div>
+          </Field>
+        )}
 
         <Field label="Date">
           <DateStepper value={date} onChange={setDate} />
         </Field>
+
+        {isGroup && (
+          <Field label={`Items * · ${filledLines.length} · ${formatMoney(linesTotal, symbol)}`}>
+            <LineItemsEditor
+              lines={lines}
+              onChange={(next) => {
+                setLines(next);
+                clearMessages();
+              }}
+              minLines={1}
+            />
+          </Field>
+        )}
 
         {isPeople && (
           <PayeeField
@@ -427,7 +543,7 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
           />
         )}
 
-        {!isTransfer && !isPeople && (
+        {!isTransfer && !isPeople && !isGroup && (
           <Field label={isIncome ? 'Category *' : 'Category'} highlight={flashing.includes('category')}>
             <ChipSelector
               options={categoryOptions}
@@ -443,7 +559,7 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
           </Field>
         )}
 
-        {!isTransfer && !isPeople && selectedCategory && (
+        {!isTransfer && !isPeople && !isGroup && selectedCategory && (
           <Field label="Subcategory" highlight={flashing.includes('subcategory')}>
             <ChipSelector
               options={subcategoryOptions}
@@ -457,7 +573,7 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
           </Field>
         )}
 
-        {!isIncome && (
+        {!isIncome && !isGroup && (
           <Field label={type === 'expense' ? 'Item / Purpose *' : 'Note'}>
             <Input
               value={itemPurpose}
@@ -567,14 +683,28 @@ export function AddTransactionScreen({ editing, onDoneEditing, startDate }: Prop
         {savedMessage && <Banner kind="success" text={savedMessage} />}
 
         <PrimaryButton
-          label={saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Transaction'}
+          label={
+            saving
+              ? 'Saving…'
+              : isGroup
+                ? editingGroup !== null
+                  ? `Save Changes · ${formatMoney(linesTotal, symbol)}`
+                  : `Save ${filledLines.length} ${filledLines.length === 1 ? 'Item' : 'Items'} · ${formatMoney(linesTotal, symbol)}`
+                : editing
+                  ? 'Save Changes'
+                  : 'Save Transaction'
+          }
           onPress={handleSave}
           disabled={saving}
         />
 
         {editing && (
           <button type="button" className="delete-link" onClick={handleDelete}>
-            {confirmDelete ? 'Click again to delete permanently' : 'Delete transaction'}
+            {confirmDelete
+              ? 'Click again to delete permanently'
+              : editingGroup !== null
+                ? `Delete the group and its ${groupItems.length} items`
+                : 'Delete transaction'}
           </button>
         )}
       </form>

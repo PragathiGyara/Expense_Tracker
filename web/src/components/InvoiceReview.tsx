@@ -1,40 +1,16 @@
-import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useData } from '../data/DataContext';
 import { Invoice, InvoiceLine, Transaction, TransactionDraft } from '../types';
 import { fromISODate, toISODate, today } from '../utils/date';
 import { formatMoney, parseAmount } from '../utils/money';
 import { ChipSelector } from './ChipSelector';
+import { EditLine, LineItemsEditor, newLine, savedToEditLine } from './LineItemsEditor';
 import { DateStepper } from './DateStepper';
 import { PayeeField } from './PayeeField';
-import { Banner, Card, Field, Input, PrimaryButton } from './ui';
+import { Banner, Card, Field, PrimaryButton } from './ui';
 
-type EditLine = {
-  key: number;
-  /** Set for a transaction already saved from this invoice; saving updates it instead of adding one. */
-  id?: string;
-  item: string;
-  amount: string;
-  category: string | null;
-  subcategory: string | null;
-};
-
-let nextKey = 1;
-const toEditLine = (line: InvoiceLine): EditLine => ({
-  key: nextKey++,
-  item: line.item,
-  amount: String(line.amount),
-  category: line.category,
-  subcategory: line.subcategory,
-});
-const savedToEditLine = (tx: Transaction): EditLine => ({
-  key: nextKey++,
-  id: tx.id,
-  item: tx.itemPurpose,
-  amount: String(tx.amount),
-  category: tx.category,
-  subcategory: tx.subcategory,
-});
+const toEditLine = (line: InvoiceLine): EditLine =>
+  newLine({ item: line.item, amount: String(line.amount), category: line.category, subcategory: line.subcategory });
 
 /** The invoice's date, unless it is missing or in the future (the app doesn't allow future dates). */
 const startDate = (iso: string | null) => {
@@ -75,7 +51,6 @@ export function InvoiceReview({
     editingSaved ? saved.map(savedToEditLine) : (reading?.lines ?? []).map(toEditLine),
   );
   const symbol = settings.preferences.currencySymbol;
-  const expenseCategories = settings.categories.filter((c) => c.kind === 'expense');
   const modeNames = settings.paymentModes.map((m) => m.name);
 
   const [date, setDate] = useState(() => (first ? fromISODate(first.date) : startDate(reading?.date ?? null)));
@@ -94,24 +69,18 @@ export function InvoiceReview({
   const invoiceTotal = reading?.total ?? null;
   const totalMismatch = invoiceTotal !== null && lines.length > 0 && Math.abs(sum - invoiceTotal) > 0.01;
 
-  const updateLine = (key: number, patch: Partial<EditLine>) => {
-    setLines((list) => list.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-    setError(null);
-  };
-
   const combine = () => {
     const categories = new Set(lines.map((l) => l.category));
     const only = categories.size === 1 ? lines[0] : null;
     setLines([
-      {
-        key: nextKey++,
+      newLine({
         // Reuse a saved record so it is edited; the others are deleted on save.
         id: lines.find((l) => l.id)?.id,
         item: invoice.name || payee || 'Invoice',
         amount: String(Math.round(sum * 100) / 100),
         category: only?.category ?? null,
         subcategory: only && new Set(lines.map((l) => l.subcategory)).size === 1 ? only.subcategory : null,
-      },
+      }),
     ]);
     setCombined(true);
   };
@@ -207,80 +176,13 @@ export function InvoiceReview({
             ))}
         </div>
 
-        {lines.map((line, index) => {
-          const category = expenseCategories.find((c) => c.name === line.category);
-          return (
-            <div key={line.key} className="invoice-line">
-              <div className="row gap-8">
-                <Input
-                  small
-                  className="flex-1"
-                  value={line.item}
-                  onChangeText={(item) => updateLine(line.key, { item })}
-                  placeholder="What it was for"
-                  aria-label={`Line ${index + 1}: item`}
-                />
-                <Input
-                  small
-                  className="line-amount"
-                  value={line.amount}
-                  inputMode="decimal"
-                  onChangeText={(amount) => updateLine(line.key, { amount })}
-                  aria-label={`Line ${index + 1}: amount`}
-                />
-                <button
-                  type="button"
-                  className="icon-btn danger"
-                  aria-label={`Remove line ${index + 1}`}
-                  title="Remove line"
-                  onClick={() => setLines((list) => list.filter((l) => l.key !== line.key))}
-                >
-                  <Trash2 size={17} />
-                </button>
-              </div>
-              <div className="row gap-8 mt-6">
-                <select
-                  className="input sm flex-1"
-                  value={line.category ?? ''}
-                  aria-label={`Line ${index + 1}: category`}
-                  onChange={(e) => updateLine(line.key, { category: e.target.value || null, subcategory: null })}
-                >
-                  <option value="">No category</option>
-                  {expenseCategories.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                {category && category.subcategories.length > 0 && (
-                  <select
-                    className="input sm flex-1"
-                    value={line.subcategory ?? ''}
-                    aria-label={`Line ${index + 1}: subcategory`}
-                    onChange={(e) => updateLine(line.key, { subcategory: e.target.value || null })}
-                  >
-                    <option value="">No subcategory</option>
-                    {category.subcategories.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            </div>
-          );
-        })}
-
-        <button
-          type="button"
-          className="btn-outline add-line"
-          onClick={() =>
-            setLines((list) => [...list, { key: nextKey++, item: '', amount: '', category: null, subcategory: null }])
-          }
-        >
-          <Plus size={16} /> Add a line
-        </button>
+        <LineItemsEditor
+          lines={lines}
+          onChange={(next) => {
+            setLines(next);
+            setError(null);
+          }}
+        />
 
         {totalMismatch && (
           <p className="review-note">

@@ -1945,3 +1945,11 @@ button.pie-legend-row:hover {
   font-weight: 600;
   vertical-align: middle;
 }
+
+/* "Edit group" under a group's items in History. */
+.edit-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+}

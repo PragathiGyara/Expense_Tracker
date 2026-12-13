@@ -32,6 +32,12 @@ type Actions = {
    * transaction, lines without are created, and the invoice's other transactions are deleted.
    */
   saveInvoiceTransactions: (invoiceId: number, lines: (TransactionDraft & { id?: string })[]) => Result;
+  /** Adds several expenses together as one group, all or none. */
+  addGroup: (lines: TransactionDraft[]) => Result;
+  /** Makes a group exactly these lines: with `id` edits that one, without adds one, unlisted ones are deleted. */
+  saveGroup: (groupId: number, lines: (TransactionDraft & { id?: string })[]) => Result;
+  /** Deletes a group and all its transactions. */
+  deleteGroup: (groupId: number) => Result;
   updateTransaction: (id: string, draft: TransactionDraft) => Result;
   deleteTransaction: (id: string) => Result;
   // Lists (backend).
@@ -104,6 +110,7 @@ function toAppData(remote: Remote, local: LocalData): AppData {
     account: name(accounts, tx.accountId),
     toAccount: name(accounts, tx.toAccountId),
     invoiceId: tx.invoiceId ?? null,
+    groupId: tx.groupId ?? null,
     createdAt: tx.createdAt,
   }));
 
@@ -277,6 +284,19 @@ export function DataProvider({
             ),
           true,
         ),
+      addGroup: (lines) =>
+        run(() => api('POST', '/transaction-groups', lines.map((draft) => ({ ...toApi(draft), id: null }))), true),
+      saveGroup: (groupId, lines) =>
+        run(
+          () =>
+            api(
+              'PUT',
+              `/transaction-groups/${groupId}/transactions`,
+              lines.map(({ id, ...draft }) => ({ ...toApi(draft), id: id ? Number(id) : null })),
+            ),
+          true,
+        ),
+      deleteGroup: (groupId) => run(() => api('DELETE', `/transaction-groups/${groupId}`)),
       updateTransaction: (id, draft) => run(() => api('PUT', `/transactions/${id}`, toApi(draft)), true),
       deleteTransaction: (id) => run(() => api('DELETE', `/transactions/${id}`)),
 
